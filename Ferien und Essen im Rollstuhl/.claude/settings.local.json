@@ -12,7 +12,9 @@
       "Bash(xcodebuild -project *.xcodeproj -scheme \"Ferien und Essen im Rollstuhl\" -destination 'platform=iOS Simulator,name=iPhone 17 Pro' clean build)",
       "Bash(sips -g pixelWidth -g pixelHeight '/Users/ambajorat/ferienhausundessenapp/Ferien und Essen im Rollstuhl/Ferien und Essen im Rollstuhl/Backend/AppIcon-1024.png')",
       "Bash(python3 -)",
-      "Bash(xcodebuild -project *.xcodeproj -scheme \"Ferien und Essen im Rollstuhl\" -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' build)"
+      "Bash(xcodebuild -project *.xcodeproj -scheme \"Ferien und Essen im Rollstuhl\" -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' build)",
+      "Bash(git commit -q -m ' *)",
+      "Bash(gh repo *)"
     ]
   }
 }

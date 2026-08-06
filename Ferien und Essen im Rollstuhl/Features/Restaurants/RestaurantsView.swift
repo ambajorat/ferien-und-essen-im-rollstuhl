@@ -7,6 +7,7 @@ final class RestaurantsModel {
     var stadt = "Hamburg"
     var restaurants: [Restaurant] = []
     var laedt = false
+    var ergaenzeOSM = false      // Kuratierte sind da, OSM lädt noch nach
     var fehler: String?
     var scoreSchwelle = 0
     var quellenFilter: Quelle?
@@ -43,18 +44,31 @@ final class RestaurantsModel {
 
     /// Hamburg: kuratiertes JSON, optional um OSM/Wheelmap ergänzt.
     /// Andere Stadt: Nominatim → Overpass, wie die Website.
+    /// Zählt Ladevorgänge; ein langsamer, veralteter Lauf darf den neueren
+    /// nicht überschreiben (sonst „Ergebnisse verschwinden wieder“).
+    private var ladeGeneration = 0
+
     func laden() async {
+        ladeGeneration += 1
+        let generation = ladeGeneration
+        func aktuell() -> Bool { generation == ladeGeneration }
+
         laedt = true; fehler = nil
-        defer { laedt = false }
+        defer { if aktuell() { laedt = false; ergaenzeOSM = false } }
         do {
             if istHamburg {
                 let kuratiert = try await CuratedDataService.hamburgRestaurants()
+                guard aktuell() else { return }
                 restaurants = kuratiert
                 if osmErgaenzen {
-                    // OSM nachladen, aber kuratierte Einträge gewinnen:
-                    // Dubletten (nah beieinander + ähnlicher Name) fliegen raus.
+                    // Kuratierte Liste ist da → sofort anzeigen, Spinner weg.
+                    // Die langsame OSM-Live-Abfrage läuft danach und ergänzt.
+                    laedt = false
+                    ergaenzeOSM = true
                     let osm = (try? await OverpassService.restaurants(
                         bbox: Self.hamburgBBox, stadt: "Hamburg")) ?? []
+                    guard aktuell() else { return }
+                    // Dubletten (nah beieinander + ähnlicher Name) fliegen raus.
                     let neu = osm.filter { kandidat in
                         !kuratiert.contains { $0.istWahrscheinlichDasselbe(wie: kandidat) }
                     }
@@ -65,13 +79,21 @@ final class RestaurantsModel {
                       ort.boundingbox.count == 4,
                       let s = Double(ort.boundingbox[0]), let n = Double(ort.boundingbox[1]),
                       let w = Double(ort.boundingbox[2]), let o = Double(ort.boundingbox[3])
-                else { fehler = "Ort nicht gefunden."; return }
-                restaurants = try await OverpassService.restaurants(bbox: (s, w, n, o), stadt: stadt)
+                else {
+                    if restaurants.isEmpty { fehler = "Ort nicht gefunden." }
+                    return
+                }
+                guard aktuell() else { return }
+                let gefunden = try await OverpassService.restaurants(bbox: (s, w, n, o), stadt: stadt)
+                guard aktuell() else { return }
+                restaurants = gefunden
                 kamera = .region(.init(center: .init(latitude: (s+n)/2, longitude: (w+o)/2),
                                        span: .init(latitudeDelta: (n-s)*1.2, longitudeDelta: (o-w)*1.2)))
             }
         } catch {
-            fehler = "Daten konnten nicht geladen werden."
+            guard aktuell() else { return }
+            // Nicht-destruktiv: Fehler nur zeigen, wenn wir nichts anzuzeigen haben.
+            if restaurants.isEmpty { fehler = "Daten konnten nicht geladen werden." }
         }
     }
 }
@@ -149,7 +171,15 @@ struct RestaurantsView: View {
     }
 
     private var liste: some View {
-        List(eintraege) { r in
+        List {
+            if model.ergaenzeOSM {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Ergänze OpenStreetMap-Einträge …")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            ForEach(eintraege) { r in
             NavigationLink(value: r) {
                 HStack(spacing: 12) {
                     ScoreBadge(score: r.score)
@@ -168,6 +198,7 @@ struct RestaurantsView: View {
                     Circle().fill(r.istGruen ? .green : .red).frame(width: 10)
                         .accessibilityLabel(r.istGruen ? "Toilette barrierefrei oder eingeschränkt" : "Toilette nicht erreichbar oder unbekannt")
                 }
+            }
             }
         }
         .listStyle(.plain)

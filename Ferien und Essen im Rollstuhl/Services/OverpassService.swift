@@ -14,9 +14,11 @@ struct OverpassElement: Codable {
 /// Live-Suche rollstuhlgetaggter Restaurants – wie die Website,
 /// mit drei Overpass-Servern als Fallback-Kette.
 enum OverpassService {
+    // Reihenfolge nach Tempo: kumi.systems ist meist deutlich schneller als
+    // der oft überlastete Haupt-Server overpass-api.de.
     static let server = [
-        "https://overpass-api.de/api/interpreter",
         "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass-api.de/api/interpreter",
         "https://overpass.private.coffee/api/interpreter",
     ]
 
@@ -24,7 +26,7 @@ enum OverpassService {
                             stadt: String) async throws -> [Restaurant] {
         let b = "\(bbox.s),\(bbox.w),\(bbox.n),\(bbox.o)"
         let query = """
-        [out:json][timeout:25];
+        [out:json][timeout:12];
         (
           nwr["amenity"~"restaurant|cafe|fast_food|bar|biergarten"]["wheelchair"~"yes|limited"](\(b));
         );
@@ -35,6 +37,7 @@ enum OverpassService {
             do {
                 var req = URLRequest(url: URL(string: url)!)
                 req.httpMethod = "POST"
+                req.timeoutInterval = 12   // hängt ein Server, schnell zum nächsten
                 req.setValue(AppConfig.userAgent, forHTTPHeaderField: "User-Agent")
                 req.httpBody = "data=\(query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? query)".data(using: .utf8)
                 let (data, resp) = try await URLSession.shared.data(for: req)
