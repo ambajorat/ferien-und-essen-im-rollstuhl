@@ -31,15 +31,23 @@ final class RestaurantsModel {
 
     /// „In meiner Nähe“: Standort → Ortsname (Reverse-Geocoding) → laden.
     func ladenFuerStandort(_ standort: CLLocation) async {
-        if let anfrage = MKReverseGeocodingRequest(location: standort),
-           let treffer = try? await anfrage.mapItems.first,
-           let ort = treffer.addressRepresentations?.cityName ?? treffer.name {
-            stadt = ort
-        }
+        if let ort = await Self.stadtName(fuer: standort) { stadt = ort }
         // Karte direkt auf den aktuellen Standort zentrieren.
         kamera = .region(.init(center: standort.coordinate,
                                span: .init(latitudeDelta: 0.08, longitudeDelta: 0.08)))
         await laden()
+    }
+
+    /// Ortsname zu einem Standort. iOS 26+: neue MapKit-API; darunter: CLGeocoder.
+    private static func stadtName(fuer standort: CLLocation) async -> String? {
+        if #available(iOS 26, *) {
+            guard let anfrage = MKReverseGeocodingRequest(location: standort),
+                  let treffer = try? await anfrage.mapItems.first else { return nil }
+            return treffer.addressRepresentations?.cityName ?? treffer.name
+        } else {
+            let treffer = try? await CLGeocoder().reverseGeocodeLocation(standort)
+            return treffer?.first?.locality ?? treffer?.first?.name
+        }
     }
 
     /// Hamburg: kuratiertes JSON, optional um OSM/Wheelmap ergänzt.

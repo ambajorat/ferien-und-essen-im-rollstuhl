@@ -28,9 +28,14 @@ struct RestaurantDetailView: View {
             }
             Section {
                 Button("In Karten öffnen", systemImage: "arrow.triangle.turn.up.right.diamond") {
-                    let item = MKMapItem(
-                        location: CLLocation(latitude: restaurant.lat, longitude: restaurant.lon),
-                        address: nil)
+                    let item: MKMapItem
+                    if #available(iOS 26, *) {
+                        item = MKMapItem(
+                            location: CLLocation(latitude: restaurant.lat, longitude: restaurant.lon),
+                            address: nil)
+                    } else {
+                        item = MKMapItem(placemark: MKPlacemark(coordinate: restaurant.koordinate))
+                    }
                     item.name = restaurant.name
                     item.openInMaps()
                 }
@@ -42,7 +47,7 @@ struct RestaurantDetailView: View {
                 keySpalte: "restaurant_key",
                 key: restaurant.id,
                 stadt: restaurant.stadt,
-                nurFreigegebene: false)   // Restaurants: sofort sichtbar
+                nurFreigegebene: true)   // UGC-Moderation: erst nach Freigabe sichtbar
         }
         .navigationTitle(restaurant.name)
         .navigationBarTitleDisplayMode(.inline)
