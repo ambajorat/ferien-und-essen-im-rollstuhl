@@ -94,6 +94,11 @@ struct SupabaseService {
 
     func melde(bewertungID: Int, grund: String) async throws {
         _ = try await request("meldungen", methode: "POST",
-                              body: NeueMeldung(bewertung_id: bewertungID, grund: grund))
+                              body: NeueMeldung(bewertung_id: bewertungID, beleg_id: nil, grund: grund))
+    }
+
+    func melde(belegID: Int, grund: String) async throws {
+        _ = try await request("meldungen", methode: "POST",
+                              body: NeueMeldung(bewertung_id: nil, beleg_id: belegID, grund: grund))
     }
 }

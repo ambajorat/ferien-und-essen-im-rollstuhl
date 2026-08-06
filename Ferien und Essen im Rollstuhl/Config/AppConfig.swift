@@ -20,6 +20,10 @@ enum AppConfig {
     // MARK: Nominatim-Policy: eigener User-Agent, max ~1 Anfrage/s
     nonisolated static let userAgent = "FerienUndEssenImRollstuhl/1.0 (ploetzlich-querschnitt.de)"
 
+    // MARK: Kontakt für Nutzerinhalte-Meldungen (App-Store-Pflicht bei UGC)
+    /// TODO: ggf. auf eine dedizierte Support-Adresse ändern.
+    nonisolated static let kontaktEmail = "b@jorat.de"
+
     /// Umwegfaktor & Tempo für Fahrzeit-Schätzung (wie auf der Website)
     nonisolated static let umwegfaktor = 1.3
     nonisolated static let durchschnittKmh = 90.0

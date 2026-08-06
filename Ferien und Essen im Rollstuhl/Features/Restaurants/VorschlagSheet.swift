@@ -34,7 +34,7 @@ struct VorschlagSheet: View {
                 Section {
                     TextField("Dein Name (optional)", text: $einreicher)
                 } footer: {
-                    Text("Vorschläge werden geprüft, bevor sie erscheinen.")
+                    AGBHinweis()
                 }
             }
             .navigationTitle("Vorschlagen")

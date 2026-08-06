@@ -63,7 +63,7 @@ struct DetailVorschlagSheet: View {
                 Section {
                     TextField("Dein Name (optional)", text: $einreicher)
                 } footer: {
-                    Text("Vorschläge und Fotos werden vor der Veröffentlichung geprüft.")
+                    AGBHinweis()
                 }
             }
             .navigationTitle("Detail vorschlagen")

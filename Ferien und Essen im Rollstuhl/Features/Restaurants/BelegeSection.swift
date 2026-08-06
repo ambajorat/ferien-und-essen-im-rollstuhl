@@ -22,6 +22,16 @@ struct BelegeSection: View {
                         if let name = b.einreicher, !name.isEmpty {
                             Text(name).font(.caption).foregroundStyle(.secondary)
                         }
+                        Menu {
+                            Button("Inhalt melden", systemImage: "flag") {
+                                Task { if let id = b.id {
+                                    try? await SupabaseService.restaurants.melde(
+                                        belegID: id, grund: "In der App gemeldet")
+                                }}
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis").foregroundStyle(.secondary)
+                        }
                     }
                     if let t = b.text, !t.isEmpty { Text(t).font(.callout) }
                     if let urls = b.foto_urls, !urls.isEmpty {

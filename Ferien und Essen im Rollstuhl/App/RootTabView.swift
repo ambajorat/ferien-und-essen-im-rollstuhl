@@ -35,8 +35,13 @@ struct InfoView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Bewertungen & Vorschläge") {
-                    Text("Nutzerinhalte werden moderiert. Unangemessene Inhalte kannst du direkt am Eintrag melden.")
+                    Text("Nutzerinhalte werden vor der Veröffentlichung geprüft. Unangemessene Inhalte kannst du direkt am Eintrag über das •••-Menü melden – sie werden innerhalb von 48 Stunden bearbeitet.")
                         .font(.footnote).foregroundStyle(.secondary)
+                }
+                Section("Rechtliches") {
+                    NavigationLink("Nutzungsbedingungen") { Nutzungsbedingungen() }
+                    Link("Kontakt / Missbrauch melden",
+                         destination: URL(string: "mailto:\(AppConfig.kontaktEmail)")!)
                 }
             }
             .navigationTitle("Info")

@@ -38,7 +38,9 @@ struct NeuerVorschlag: Codable {
 
 /// Meldung unangemessener Inhalte (App-Store-Pflicht bei User-Generated Content).
 /// Tabelle "meldungen" in beiden Supabase-Projekten anlegen – siehe README.
+/// Referenziert entweder eine Bewertung oder einen Beleg.
 struct NeueMeldung: Codable {
-    var bewertung_id: Int
+    var bewertung_id: Int?
+    var beleg_id: Int?
     var grund: String
 }

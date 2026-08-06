@@ -101,13 +101,17 @@ struct BewertungFormular: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Sterne", selection: $sterne) {
-                    ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
+                Section {
+                    Picker("Sterne", selection: $sterne) {
+                        ForEach(1...5, id: \.self) { Text("\($0)").tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    TextField("Name (optional)", text: $name)
+                    TextField("Kommentar (optional)", text: $kommentar, axis: .vertical)
+                        .lineLimit(3...6)
+                } footer: {
+                    AGBHinweis()
                 }
-                .pickerStyle(.segmented)
-                TextField("Name (optional)", text: $name)
-                TextField("Kommentar (optional)", text: $kommentar, axis: .vertical)
-                    .lineLimit(3...6)
             }
             .navigationTitle("Bewertung")
             .toolbar {
