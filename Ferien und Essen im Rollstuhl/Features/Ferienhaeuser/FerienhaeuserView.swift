@@ -168,7 +168,10 @@ struct FerienhaeuserView: View {
             }
             UserAnnotation()
         }
-        .onMapCameraChange(frequency: .onEnd) { ctx in kartenRegion = ctx.region }
+        .onMapCameraChange(frequency: .onEnd) { ctx in
+            kartenRegion = ctx.region
+            kamera = .region(ctx.region)   // Zoom/Position merken (bleibt nach Detail-Ansicht erhalten)
+        }
         .navigationDestination(for: Unterkunft.self) { UnterkunftDetailView(unterkunft: $0) }
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(alignment: .bottomTrailing) {

@@ -219,7 +219,10 @@ struct RestaurantsView: View {
             }
             UserAnnotation()
         }
-        .onMapCameraChange(frequency: .onEnd) { ctx in kartenRegion = ctx.region }
+        .onMapCameraChange(frequency: .onEnd) { ctx in
+            kartenRegion = ctx.region
+            model.kamera = .region(ctx.region)   // Zoom/Position merken (bleibt nach Detail-Ansicht erhalten)
+        }
         .overlay(alignment: .bottomTrailing) {
             MapZoomButtons(zoomIn: { zoom(0.5) }, zoomOut: { zoom(2) })
         }
