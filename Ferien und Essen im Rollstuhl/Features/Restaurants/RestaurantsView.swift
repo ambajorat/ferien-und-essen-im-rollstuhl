@@ -155,7 +155,11 @@ struct RestaurantsView: View {
                     }
                 }
             }
-            .task { await model.laden() }
+            .task {
+                // Nur beim ersten Erscheinen laden – nicht bei jeder Rückkehr
+                // aus der Detailansicht (sonst „Liste kurz weg / verschwindet“).
+                if model.restaurants.isEmpty { await model.laden() }
+            }
             .sheet(isPresented: $zeigtVorschlag) { VorschlagSheet() }
             .sheet(isPresented: $zeigtScoreInfo) { ScoreInfoSheet() }
         }

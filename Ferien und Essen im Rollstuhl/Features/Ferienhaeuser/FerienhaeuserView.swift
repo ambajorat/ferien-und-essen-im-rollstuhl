@@ -39,7 +39,10 @@ final class FerienhaeuserModel {
         laedt = true; fehler = nil
         defer { laedt = false }
         do { alle = try await CuratedDataService.unterkuenfte() }
-        catch { fehler = "Unterkünfte konnten nicht geladen werden." }
+        catch {
+            // Nicht-destruktiv: Fehler nur zeigen, wenn nichts anzuzeigen ist.
+            if alle.isEmpty { fehler = "Unterkünfte konnten nicht geladen werden." }
+        }
     }
 }
 
@@ -76,7 +79,9 @@ struct FerienhaeuserView: View {
             .navigationTitle("Ferien im Rollstuhl")
             .task {
                 location.anfordern()     // falls beim App-Start noch nicht erteilt
-                await model.laden()
+                // Nur beim ersten Erscheinen laden – nicht bei jeder Rückkehr
+                // aus der Detailansicht (sonst „Liste kurz weg / verschwindet“).
+                if model.alle.isEmpty { await model.laden() }
             }
         }
     }
