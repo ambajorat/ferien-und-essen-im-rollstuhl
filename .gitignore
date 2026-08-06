@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Xcode – Build & User-spezifisches
+DerivedData/
+build/
+*.xcuserstate
+**/xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Abhängigkeitsmanager (aktuell ungenutzt, sicherheitshalber)
+Pods/
+Carthage/Build/

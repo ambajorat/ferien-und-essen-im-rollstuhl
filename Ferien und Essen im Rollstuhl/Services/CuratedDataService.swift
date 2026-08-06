@@ -1,0 +1,30 @@
+import Foundation
+
+/// Lädt die kuratierten Datensätze von GitHub Pages und cached sie lokal,
+/// damit die App auch offline die eigenen/geprüften Einträge zeigt.
+enum CuratedDataService {
+    static func hamburgRestaurants() async throws -> [Restaurant] {
+        try await lade(AppConfig.hamburgJSON, cacheName: "hamburg.json")
+    }
+
+    static func unterkuenfte() async throws -> [Unterkunft] {
+        try await lade(AppConfig.unterkuenfteJSON, cacheName: "unterkuenfte.json")
+    }
+
+    private static func lade<T: Decodable>(_ url: URL, cacheName: String) async throws -> T {
+        let cacheURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(cacheName)
+        do {
+            var req = URLRequest(url: url)
+            req.cachePolicy = .reloadRevalidatingCacheData
+            let (data, _) = try await URLSession.shared.data(for: req)
+            let dekodiert = try JSONDecoder().decode(T.self, from: data)
+            try? data.write(to: cacheURL) // Offline-Kopie aktualisieren
+            return dekodiert
+        } catch {
+            // Offline-Fallback: letzte bekannte Version
+            let data = try Data(contentsOf: cacheURL)
+            return try JSONDecoder().decode(T.self, from: data)
+        }
+    }
+}

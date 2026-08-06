@@ -1,0 +1,44 @@
+import Foundation
+
+/// Gemeinsames Modell für beide Supabase-Projekte.
+/// Restaurants: sofort öffentlich. Ferienhäuser: erst nach Freigabe (freigegeben-Flag).
+struct Bewertung: Identifiable, Codable {
+    var id: Int?
+    var restaurant_key: String?   // Restaurants-Projekt
+    var unterkunft_key: String?   // Ferien-Projekt (Spaltenname ggf. anpassen)
+    var stadt: String?
+    var name: String?
+    var sterne: Int
+    var kommentar: String?
+    var freigegeben: Bool?
+    var created_at: String?
+}
+
+struct NeueBewertung: Codable {
+    var restaurant_key: String?
+    var unterkunft_key: String?
+    var stadt: String?
+    var name: String?
+    var sterne: Int
+    var kommentar: String?
+}
+
+/// Restaurant-Vorschlag (Tabelle vorschlaege, Status "offen").
+struct NeuerVorschlag: Codable {
+    var name: String
+    var stadt: String?
+    var adresse: String?
+    var lat: Double?
+    var lon: Double?
+    var zugang: String?
+    var wc: String?
+    var notiz: String?
+    var einreicher: String?
+}
+
+/// Meldung unangemessener Inhalte (App-Store-Pflicht bei User-Generated Content).
+/// Tabelle "meldungen" in beiden Supabase-Projekten anlegen – siehe README.
+struct NeueMeldung: Codable {
+    var bewertung_id: Int
+    var grund: String
+}

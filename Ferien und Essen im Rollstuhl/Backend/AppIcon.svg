@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Hintergrund: dunkel wie die Websites -->
+  <rect width="1024" height="1024" fill="#16161a"/>
+  <radialGradient id="glow" cx="0.5" cy="0.42" r="0.75">
+    <stop offset="0" stop-color="#26262c"/>
+    <stop offset="1" stop-color="#16161a"/>
+  </radialGradient>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+
+  <!-- Rollstuhlrad: großer orangener Reifen + Greifreifen -->
+  <circle cx="512" cy="520" r="336" fill="none" stroke="#ff8a2a" stroke-width="52"/>
+  <circle cx="512" cy="520" r="266" fill="none" stroke="#ff8a2a" stroke-width="12" opacity="0.45"/>
+  <!-- Radnabe angedeutet -->
+  <circle cx="512" cy="520" r="16" fill="#ff8a2a" opacity="0.45"/>
+
+  <!-- links im Rad: Gabel (Essen) -->
+  <g fill="#f5f1e8">
+    <rect x="340" y="378" width="20" height="104" rx="10"/>
+    <rect x="380" y="378" width="20" height="104" rx="10"/>
+    <rect x="420" y="378" width="20" height="104" rx="10"/>
+    <path d="M340 462 h100 v26 q0 22 -22 26 l-6 1 v130 q0 22 -22 22 t-22 -22 v-130 l-6 -1 q-22 -4 -22 -26 z"/>
+  </g>
+
+  <!-- rechts im Rad: Haus (Ferien) -->
+  <g>
+    <polygon points="548,492 636,404 724,492" fill="#f5f1e8"/>
+    <rect x="568" y="492" width="136" height="122" rx="10" fill="#f5f1e8"/>
+    <rect x="616" y="540" width="40" height="74" rx="8" fill="#16161a"/>
+  </g>
+</svg>

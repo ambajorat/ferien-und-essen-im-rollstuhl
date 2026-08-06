@@ -1,0 +1,208 @@
+import SwiftUI
+import MapKit
+import CoreLocation
+
+@Observable
+final class RestaurantsModel {
+    var stadt = "Hamburg"
+    var restaurants: [Restaurant] = []
+    var laedt = false
+    var fehler: String?
+    var scoreSchwelle = 0
+    var quellenFilter: Quelle?
+    var kamera: MapCameraPosition = .region(.init(
+        center: .init(latitude: 53.55, longitude: 9.99),
+        span: .init(latitudeDelta: 0.15, longitudeDelta: 0.25)))
+
+    var gefiltert: [Restaurant] {
+        restaurants
+            .filter { scoreSchwelle == 0 || ($0.score ?? 0) >= Double(scoreSchwelle) }
+            .filter { quellenFilter == nil || $0.quelle == quellenFilter }
+            .sorted { ($0.score ?? 0) > ($1.score ?? 0) }
+    }
+
+    /// OSM-Einträge in Hamburg zusätzlich zur Kern-Liste laden (wie der Schalter auf der Website).
+    var osmErgaenzen = true
+    var istHamburg: Bool { stadt.lowercased().contains("hamburg") }
+
+    /// Hamburg-Kartenausschnitt (fest, spart die Nominatim-Anfrage).
+    static let hamburgBBox = (s: 53.39, w: 9.73, n: 53.74, o: 10.33)
+
+    /// „In meiner Nähe“: Standort → Ortsname (Reverse-Geocoding) → laden.
+    func ladenFuerStandort(_ standort: CLLocation) async {
+        if let anfrage = MKReverseGeocodingRequest(location: standort),
+           let treffer = try? await anfrage.mapItems.first,
+           let ort = treffer.addressRepresentations?.cityName ?? treffer.name {
+            stadt = ort
+        }
+        // Karte direkt auf den aktuellen Standort zentrieren.
+        kamera = .region(.init(center: standort.coordinate,
+                               span: .init(latitudeDelta: 0.08, longitudeDelta: 0.08)))
+        await laden()
+    }
+
+    /// Hamburg: kuratiertes JSON, optional um OSM/Wheelmap ergänzt.
+    /// Andere Stadt: Nominatim → Overpass, wie die Website.
+    func laden() async {
+        laedt = true; fehler = nil
+        defer { laedt = false }
+        do {
+            if istHamburg {
+                let kuratiert = try await CuratedDataService.hamburgRestaurants()
+                restaurants = kuratiert
+                if osmErgaenzen {
+                    // OSM nachladen, aber kuratierte Einträge gewinnen:
+                    // Dubletten (nah beieinander + ähnlicher Name) fliegen raus.
+                    let osm = (try? await OverpassService.restaurants(
+                        bbox: Self.hamburgBBox, stadt: "Hamburg")) ?? []
+                    let neu = osm.filter { kandidat in
+                        !kuratiert.contains { $0.istWahrscheinlichDasselbe(wie: kandidat) }
+                    }
+                    restaurants = kuratiert + neu
+                }
+            } else {
+                guard let ort = try await NominatimService.shared.suche(stadt: stadt),
+                      ort.boundingbox.count == 4,
+                      let s = Double(ort.boundingbox[0]), let n = Double(ort.boundingbox[1]),
+                      let w = Double(ort.boundingbox[2]), let o = Double(ort.boundingbox[3])
+                else { fehler = "Ort nicht gefunden."; return }
+                restaurants = try await OverpassService.restaurants(bbox: (s, w, n, o), stadt: stadt)
+                kamera = .region(.init(center: .init(latitude: (s+n)/2, longitude: (w+o)/2),
+                                       span: .init(latitudeDelta: (n-s)*1.2, longitudeDelta: (o-w)*1.2)))
+            }
+        } catch {
+            fehler = "Daten konnten nicht geladen werden."
+        }
+    }
+}
+
+struct RestaurantsView: View {
+    @State private var model = RestaurantsModel()
+    @State private var zeigtKarte = false
+    @State private var zeigtVorschlag = false
+    @State private var zeigtScoreInfo = false
+    @State private var kartenRegion: MKCoordinateRegion?
+    @Environment(LocationService.self) private var location
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 8) {
+                HStack {
+                    TextField("Deine Stadt", text: $model.stadt)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit { Task { await model.laden() } }
+                    Button("Anzeigen") { Task { await model.laden() } }
+                        .buttonStyle(.borderedProminent)
+                }
+                ScoreFilter(schwelle: $model.scoreSchwelle)
+                if model.istHamburg {
+                    Toggle("OpenStreetMap/Wheelmap-Einträge ergänzen", isOn: $model.osmErgaenzen)
+                        .font(.callout)
+                        .onChange(of: model.osmErgaenzen) { Task { await model.laden() } }
+                }
+                Picker("Ansicht", selection: $zeigtKarte) {
+                    Label("Liste", systemImage: "list.bullet").tag(false)
+                    Label("Karte", systemImage: "map").tag(true)
+                }
+                .pickerStyle(.segmented)
+
+                if model.laedt { ProgressView().frame(maxHeight: .infinity) }
+                else if let fehler = model.fehler {
+                    ContentUnavailableView(fehler, systemImage: "exclamationmark.triangle")
+                }
+                else if zeigtKarte { karte } else { liste }
+            }
+            .padding(.horizontal)
+            .navigationTitle("Essen im Rollstuhl")
+            .toolbar {
+                ToolbarItem {
+                    Button("Vorschlagen", systemImage: "plus") { zeigtVorschlag = true }
+                }
+                ToolbarItem {
+                    Button("Bewertung erklärt", systemImage: "info.circle") { zeigtScoreInfo = true }
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("In meiner Nähe", systemImage: "location") {
+                        Task {
+                            if let standort = await location.aktuellePosition() {
+                                await model.ladenFuerStandort(standort)
+                            } else {
+                                model.fehler = "Standort nicht verfügbar – bitte in den Einstellungen freigeben."
+                            }
+                        }
+                    }
+                }
+            }
+            .task { await model.laden() }
+            .sheet(isPresented: $zeigtVorschlag) { VorschlagSheet() }
+            .sheet(isPresented: $zeigtScoreInfo) { ScoreInfoSheet() }
+        }
+    }
+
+    /// Bei vorhandenem Standort nach Entfernung sortieren, sonst wie gehabt nach Score.
+    private var eintraege: [Restaurant] {
+        guard let standort = location.standort else { return model.gefiltert }
+        return model.gefiltert.sorted {
+            ($0.entfernungMeter(von: standort) ?? .greatestFiniteMagnitude)
+                < ($1.entfernungMeter(von: standort) ?? .greatestFiniteMagnitude)
+        }
+    }
+
+    private var liste: some View {
+        List(eintraege) { r in
+            NavigationLink(value: r) {
+                HStack(spacing: 12) {
+                    ScoreBadge(score: r.score)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(r.name).font(.headline)
+                        HStack(spacing: 8) {
+                            Text(r.quelle.label)
+                            if let dist = r.entfernungText(von: location.standort) {
+                                Label(dist, systemImage: "location.fill")
+                                    .foregroundStyle(Theme.akzent)
+                            }
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Circle().fill(r.istGruen ? .green : .red).frame(width: 10)
+                        .accessibilityLabel(r.istGruen ? "Toilette barrierefrei oder eingeschränkt" : "Toilette nicht erreichbar oder unbekannt")
+                }
+            }
+        }
+        .listStyle(.plain)
+        .navigationDestination(for: Restaurant.self) { RestaurantDetailView(restaurant: $0) }
+    }
+
+    private var karte: some View {
+        Map(position: $model.kamera) {
+            ForEach(model.gefiltert) { r in
+                Annotation(r.name, coordinate: r.koordinate) {
+                    NavigationLink(value: r) {
+                        ScoreBadge(score: r.score)
+                            .overlay(alignment: .bottomTrailing) {
+                                Circle().fill(r.istGruen ? .green : .red).frame(width: 10)
+                            }
+                    }
+                }
+            }
+            UserAnnotation()
+        }
+        .onMapCameraChange(frequency: .onEnd) { ctx in kartenRegion = ctx.region }
+        .overlay(alignment: .bottomTrailing) {
+            MapZoomButtons(zoomIn: { zoom(0.5) }, zoomOut: { zoom(2) })
+        }
+        .navigationDestination(for: Restaurant.self) { RestaurantDetailView(restaurant: $0) }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// Zoomt durch Skalieren der aktuellen Kartenregion (Faktor < 1 = rein).
+    private func zoom(_ faktor: Double) {
+        guard var region = kartenRegion else { return }
+        region.span = MKCoordinateSpan(
+            latitudeDelta: min(120, max(0.002, region.span.latitudeDelta * faktor)),
+            longitudeDelta: min(120, max(0.002, region.span.longitudeDelta * faktor)))
+        kartenRegion = region
+        withAnimation(.easeInOut(duration: 0.25)) { model.kamera = .region(region) }
+    }
+}

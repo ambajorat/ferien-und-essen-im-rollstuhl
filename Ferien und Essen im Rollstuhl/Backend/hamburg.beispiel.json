@@ -1,0 +1,28 @@
+[
+ {
+  "id": "hh-beispiel-cafe",
+  "name": "Beispiel-Café",
+  "stadt": "Hamburg",
+  "lat": 53.5511,
+  "lon": 9.9937,
+  "quelle": "selbst_getestet",
+  "wc": "barrierefrei",
+  "zugang": "stufenlos",
+  "platz": true,
+  "notiz": "Breite Tür, WC im EG, Personal hilfsbereit.",
+  "adresse": "Beispielstraße 1"
+ },
+ {
+  "id": "hh-beispiel-restaurant",
+  "name": "Beispiel-Restaurant",
+  "stadt": "Hamburg",
+  "lat": 53.5563,
+  "lon": 9.9865,
+  "quelle": "recherchiert",
+  "wc": "eingeschraenkt",
+  "zugang": "eingeschraenkt",
+  "platz": null,
+  "notiz": null,
+  "adresse": null
+ }
+]
