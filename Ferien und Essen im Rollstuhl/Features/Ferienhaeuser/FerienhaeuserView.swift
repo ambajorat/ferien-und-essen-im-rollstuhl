@@ -169,8 +169,11 @@ struct FerienhaeuserView: View {
             UserAnnotation()
         }
         .onMapCameraChange(frequency: .onEnd) { ctx in
-            kartenRegion = ctx.region
-            kamera = .region(ctx.region)   // Zoom/Position merken (bleibt nach Detail-Ansicht erhalten)
+            kartenRegion = ctx.region   // nur merken, NICHT ins Binding schreiben (stört sonst Pinch)
+        }
+        .onAppear {
+            // Beim Zurückkommen aus der Detailansicht letzten Ausschnitt wiederherstellen.
+            if let region = kartenRegion { kamera = .region(region) }
         }
         .navigationDestination(for: Unterkunft.self) { UnterkunftDetailView(unterkunft: $0) }
         .clipShape(RoundedRectangle(cornerRadius: 12))

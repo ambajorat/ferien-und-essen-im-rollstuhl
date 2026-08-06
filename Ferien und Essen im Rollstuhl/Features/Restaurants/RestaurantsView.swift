@@ -220,8 +220,11 @@ struct RestaurantsView: View {
             UserAnnotation()
         }
         .onMapCameraChange(frequency: .onEnd) { ctx in
-            kartenRegion = ctx.region
-            model.kamera = .region(ctx.region)   // Zoom/Position merken (bleibt nach Detail-Ansicht erhalten)
+            kartenRegion = ctx.region   // nur merken, NICHT ins Binding schreiben (stört sonst Pinch)
+        }
+        .onAppear {
+            // Beim Zurückkommen aus der Detailansicht letzten Ausschnitt wiederherstellen.
+            if let region = kartenRegion { model.kamera = .region(region) }
         }
         .overlay(alignment: .bottomTrailing) {
             MapZoomButtons(zoomIn: { zoom(0.5) }, zoomOut: { zoom(2) })
