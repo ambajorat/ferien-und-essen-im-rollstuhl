@@ -43,6 +43,16 @@ struct Nutzungsbedingungen: View {
                 """)
             }
 
+            Section("Beitrag an OpenStreetMap") {
+                Text("""
+                Wenn du im Formular zustimmst, darf ausschließlich deine \
+                Barrierefreiheits-Angabe (z. B. „Zugang stufenlos", „WC \
+                barrierefrei") – ohne Namen und ohne Fotos – nach Prüfung anonym \
+                zu OpenStreetMap beitragen. Diese Daten stehen dann unter der \
+                Open Database License (ODbL) und helfen auch anderen Karten-Apps.
+                """)
+            }
+
             Section("Haftung") {
                 Text("""
                 Angaben zur Barrierefreiheit erfolgen ohne Gewähr. Bitte im \

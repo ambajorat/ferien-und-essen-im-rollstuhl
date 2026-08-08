@@ -23,6 +23,14 @@ enum RollstuhlEignung: String, Codable {
     }
 }
 
+/// Farbige Kennzeichnung („markieren") eines Ortes, z.B. „Euro-Schlüssel", „kostenlos", „Parkhaus".
+struct Kennzeichnung: Codable, Hashable, Identifiable {
+    enum Stil: String, Codable { case gut, neutral, warnung }
+    let text: String
+    let stil: Stil
+    var id: String { text }
+}
+
 /// Ein barrierefreier Ort (Toilette oder Behindertenparkplatz), live aus OpenStreetMap/Wheelmap.
 struct BarriereOrt: Identifiable, Codable, Hashable {
     let id: String
@@ -31,7 +39,9 @@ struct BarriereOrt: Identifiable, Codable, Hashable {
     let lat: Double
     let lon: Double
     let eignung: RollstuhlEignung
-    /// Kurze Zusatzinfos, z.B. "kostenlos", "3 Plätze", "6–22 Uhr".
+    /// Sichtbare Markierungen (Zugangsart bei Toiletten, Kosten/Parkhaus bei Parkplätzen).
+    let kennzeichnungen: [Kennzeichnung]
+    /// Kurze Zusatzinfos, z.B. "3 Plätze", "6–22 Uhr", "Wickeltisch".
     let details: [String]
 
     var koordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lon) }
@@ -53,6 +63,10 @@ struct BarriereOrt: Identifiable, Codable, Hashable {
 // MARK: - Overpass → BarriereOrt
 
 extension BarriereOrt {
+    /// Gastronomie, deren (rollstuhlgerechte) Toilette wir mitzeigen.
+    static let gastroAmenities: Set<String> =
+        ["restaurant", "cafe", "fast_food", "bar", "biergarten", "pub", "ice_cream"]
+
     /// Mapped ein Overpass-Element auf einen barrierefreien Ort.
     /// Liefert nil, wenn das Element weder eine erreichbare Toilette
     /// noch ein Behindertenparkplatz ist.
@@ -61,15 +75,18 @@ extension BarriereOrt {
               let lon = e.lon ?? e.center?.lon,
               let tags = e.tags else { return nil }
         let id = "osm-\(e.type)-\(e.id)"
+        let amenity = tags["amenity"] ?? ""
 
-        switch tags["amenity"] {
-        case "toilets":
+        if amenity == "toilets" {
             return toilette(id: id, lat: lat, lon: lon, tags: tags)
-        case "parking", "parking_space":
-            return parkplatz(id: id, lat: lat, lon: lon, tags: tags)
-        default:
-            return nil
         }
+        if gastroAmenities.contains(amenity) {
+            return restaurantToilette(id: id, lat: lat, lon: lon, tags: tags)
+        }
+        if amenity == "parking" || amenity == "parking_space" {
+            return parkplatz(id: id, lat: lat, lon: lon, tags: tags)
+        }
+        return nil
     }
 
     private static func eignung(aus tag: String?) -> RollstuhlEignung {
@@ -80,25 +97,60 @@ extension BarriereOrt {
         }
     }
 
+    /// Gebühren-Kennzeichnung aus dem `fee`-Tag (nil, wenn unbekannt).
+    private static func gebuehr(aus tags: [String: String]) -> Kennzeichnung? {
+        switch tags["fee"] {
+        case "yes", "some": Kennzeichnung(text: "kostenpflichtig", stil: .warnung)
+        case "no": Kennzeichnung(text: "kostenlos", stil: .gut)
+        default: nil
+        }
+    }
+
+    // MARK: Toiletten
+
     private static func toilette(id: String, lat: Double, lon: Double, tags: [String: String]) -> BarriereOrt? {
         // Nur Toiletten mit Rollstuhl-Hinweis zeigen (yes/limited).
         let roll = tags["wheelchair"]
         guard roll == "yes" || roll == "limited" else { return nil }
 
-        var details: [String] = []
-        switch tags["fee"] {
-        case "yes": details.append("gebührenpflichtig")
-        case "no": details.append("kostenlos")
-        default: break
-        }
-        if tags["changing_table"] == "yes" { details.append("Wickeltisch") }
-        if let zeit = tags["opening_hours"]?.nilWennLeer { details.append(zeit) }
+        // Euro-Schlüssel: bundesweites Schließsystem für abgeschlossene Behinderten-WCs.
+        let euroSchluessel = tags["centralkey"] == "eurokey"
+            || tags["access"] == "key"
+            || tags["toilets:access"] == "key"
+        var marken = [euroSchluessel
+            ? Kennzeichnung(text: "Euro-Schlüssel", stil: .warnung)
+            : Kennzeichnung(text: "öffentlich", stil: .gut)]
+        if let g = gebuehr(aus: tags), !euroSchluessel { marken.append(g) }
 
         return BarriereOrt(
             id: id, art: .toilette,
             name: tags["name"]?.nilWennLeer ?? "Öffentliche Toilette",
-            lat: lat, lon: lon, eignung: eignung(aus: roll), details: details)
+            lat: lat, lon: lon, eignung: eignung(aus: roll),
+            kennzeichnungen: marken, details: zusatz(aus: tags))
     }
+
+    /// Toilette in einem Restaurant/Café – aus `wheelchair:toilets`/`toilets:wheelchair`.
+    private static func restaurantToilette(id: String, lat: Double, lon: Double, tags: [String: String]) -> BarriereOrt? {
+        let wc = tags["wheelchair:toilets"] ?? tags["toilets:wheelchair"]
+        guard wc == "yes" || wc == "limited" else { return nil }
+
+        return BarriereOrt(
+            id: id, art: .toilette,
+            name: tags["name"]?.nilWennLeer ?? "Restaurant",
+            lat: lat, lon: lon, eignung: eignung(aus: wc),
+            kennzeichnungen: [Kennzeichnung(text: "im Restaurant", stil: .neutral)],
+            details: zusatz(aus: tags))
+    }
+
+    /// Gemeinsame Zusatzinfos für Toiletten (Wickeltisch, Öffnungszeiten).
+    private static func zusatz(aus tags: [String: String]) -> [String] {
+        var details: [String] = []
+        if tags["changing_table"] == "yes" { details.append("Wickeltisch") }
+        if let zeit = tags["opening_hours"]?.nilWennLeer { details.append(zeit) }
+        return details
+    }
+
+    // MARK: Parkplätze
 
     private static func parkplatz(id: String, lat: Double, lon: Double, tags: [String: String]) -> BarriereOrt? {
         let anzahl = tags["capacity:disabled"]
@@ -109,21 +161,22 @@ extension BarriereOrt {
         // Nur ausgewiesene Behindertenparkplätze zeigen.
         guard istBehinderten else { return nil }
 
+        // Parkhaus/Tiefgarage vs. ebenerdiger Parkplatz.
+        let parkhaus = tags["parking"] == "multi-storey" || tags["parking"] == "underground"
+        var marken: [Kennzeichnung] = []
+        if parkhaus { marken.append(Kennzeichnung(text: "Parkhaus", stil: .neutral)) }
+        if let g = gebuehr(aus: tags) { marken.append(g) }
+
         var details: [String] = []
         if let n = anzahl, n != "yes" {
             details.append(n == "1" ? "1 Behindertenplatz" : "\(n) Behindertenplätze")
-        }
-        switch tags["fee"] {
-        case "yes": details.append("gebührenpflichtig")
-        case "no": details.append("kostenlos")
-        default: break
         }
         if let zeit = tags["opening_hours"]?.nilWennLeer { details.append(zeit) }
 
         return BarriereOrt(
             id: id, art: .parkplatz,
-            name: tags["name"]?.nilWennLeer ?? "Behindertenparkplatz",
-            lat: lat, lon: lon,
-            eignung: .barrierefrei, details: details)
+            name: tags["name"]?.nilWennLeer ?? (parkhaus ? "Parkhaus" : "Behindertenparkplatz"),
+            lat: lat, lon: lon, eignung: .barrierefrei,
+            kennzeichnungen: marken, details: details)
     }
 }

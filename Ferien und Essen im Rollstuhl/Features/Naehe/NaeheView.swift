@@ -235,6 +235,12 @@ private struct BarriereOrtZeile: View {
                     }
                 }
                 .font(.caption).foregroundStyle(.secondary)
+                if !ort.kennzeichnungen.isEmpty {
+                    HStack(spacing: 4) {
+                        ForEach(ort.kennzeichnungen) { KennzeichnungChip(marke: $0) }
+                    }
+                    .padding(.top, 1)
+                }
                 if !ort.details.isEmpty {
                     Text(ort.details.joined(separator: " · "))
                         .font(.caption2).foregroundStyle(.secondary)
@@ -258,6 +264,25 @@ private struct BarriereOrtZeile: View {
         case .barrierefrei: .green
         case .eingeschraenkt: .orange
         case .unbekannt: .gray
+        }
+    }
+}
+
+/// Kleiner farbiger Chip für eine Kennzeichnung (z.B. „Euro-Schlüssel", „kostenlos").
+private struct KennzeichnungChip: View {
+    let marke: Kennzeichnung
+    var body: some View {
+        Text(marke.text)
+            .font(.caption2.weight(.medium))
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .background(farbe.opacity(0.18), in: Capsule())
+            .foregroundStyle(farbe)
+    }
+    private var farbe: Color {
+        switch marke.stil {
+        case .gut: .green
+        case .neutral: .blue
+        case .warnung: .orange
         }
     }
 }

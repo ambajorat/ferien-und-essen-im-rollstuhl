@@ -34,6 +34,7 @@ struct NeuerVorschlag: Codable {
     var wc: String?
     var notiz: String?
     var einreicher: String?
+    var osm_freigabe: Bool = false   // Einwilligung: Angabe darf an OSM (ODbL)
 }
 
 /// Meldung unangemessener Inhalte (App-Store-Pflicht bei User-Generated Content).

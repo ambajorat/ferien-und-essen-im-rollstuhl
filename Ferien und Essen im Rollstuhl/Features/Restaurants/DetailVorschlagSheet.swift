@@ -13,6 +13,7 @@ struct DetailVorschlagSheet: View {
     @State private var einreicher = ""
     @State private var auswahl: [PhotosPickerItem] = []
     @State private var bilder: [UIImage] = []
+    @State private var osmFreigabe = false
     @State private var sendet = false
     @State private var danke = false
     @State private var fehler: String?
@@ -58,6 +59,12 @@ struct DetailVorschlagSheet: View {
                     Text("Fotos als Nachweis")
                 } footer: {
                     Text("Bitte nur eigene Fotos ohne erkennbare Personen. Max. 4 Bilder.")
+                }
+
+                Section {
+                    Toggle("An OpenStreetMap übermitteln", isOn: $osmFreigabe)
+                } footer: {
+                    Text("Nur die Barrierefreiheits-Angabe (kein Foto, kein Name) darf – nach Prüfung – anonym zu OpenStreetMap beitragen (ODbL). So hilft dein Hinweis auch anderen Karten-Apps.")
                 }
 
                 Section {
@@ -114,7 +121,8 @@ struct DetailVorschlagSheet: View {
                 kategorie: kategorie,
                 text: text.nilWennLeer,
                 foto_urls: urls.isEmpty ? nil : urls,
-                einreicher: einreicher.nilWennLeer)
+                einreicher: einreicher.nilWennLeer,
+                osm_freigabe: osmFreigabe)
             try await SupabaseService.restaurants.sende(beleg: neu)
             danke = true
         } catch {

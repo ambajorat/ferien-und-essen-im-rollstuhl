@@ -58,10 +58,13 @@ enum OverpassService {
 
         let r = Int(radiusMeter.rounded())
         let umkreis = "\(r),\(zentrum.latitude),\(zentrum.longitude)"
+        let gastro = "restaurant|cafe|fast_food|bar|biergarten|pub|ice_cream"
         let query = """
         [out:json][timeout:12];
         (
           nwr["amenity"="toilets"]["wheelchair"~"yes|limited"](around:\(umkreis));
+          nwr["amenity"~"\(gastro)"]["wheelchair:toilets"~"yes|limited"](around:\(umkreis));
+          nwr["amenity"~"\(gastro)"]["toilets:wheelchair"~"yes|limited"](around:\(umkreis));
           nwr["amenity"="parking"]["capacity:disabled"](around:\(umkreis));
           nwr["amenity"="parking"]["wheelchair"~"yes|designated"](around:\(umkreis));
           nwr["amenity"="parking_space"]["parking_space"="disabled"](around:\(umkreis));

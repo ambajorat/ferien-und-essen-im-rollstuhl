@@ -11,6 +11,7 @@ struct VorschlagSheet: View {
     @State private var zugang = "unbekannt"
     @State private var notiz = ""
     @State private var einreicher = ""
+    @State private var osmFreigabe = false
     @State private var sendet = false
     @State private var danke = false
 
@@ -32,6 +33,11 @@ struct VorschlagSheet: View {
                     TextField("Notiz", text: $notiz, axis: .vertical).lineLimit(2...5)
                 }
                 Section {
+                    Toggle("An OpenStreetMap übermitteln", isOn: $osmFreigabe)
+                } footer: {
+                    Text("Nur die Barrierefreiheits-Angabe (kein Name) darf – nach Prüfung – anonym zu OpenStreetMap beitragen (ODbL). So hilft dein Hinweis auch anderen Karten-Apps.")
+                }
+                Section {
                     TextField("Dein Name (optional)", text: $einreicher)
                 } footer: {
                     AGBHinweis()
@@ -46,7 +52,8 @@ struct VorschlagSheet: View {
                             let v = NeuerVorschlag(
                                 name: name, stadt: stadt.nilWennLeer, adresse: adresse.nilWennLeer,
                                 lat: nil, lon: nil, zugang: zugang, wc: wc,
-                                notiz: notiz.nilWennLeer, einreicher: einreicher.nilWennLeer)
+                                notiz: notiz.nilWennLeer, einreicher: einreicher.nilWennLeer,
+                                osm_freigabe: osmFreigabe)
                             try? await SupabaseService.restaurants.sende(vorschlag: v)
                             danke = true
                         }

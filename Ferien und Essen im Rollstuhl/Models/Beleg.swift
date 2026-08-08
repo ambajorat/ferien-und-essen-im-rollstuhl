@@ -19,4 +19,5 @@ struct NeuerBeleg: Codable {
     var text: String?
     var foto_urls: [String]?
     var einreicher: String?
+    var osm_freigabe: Bool = false   // Einwilligung: Angabe darf an OSM (ODbL)
 }
