@@ -11,15 +11,36 @@ final class RestaurantsModel {
     var fehler: String?
     var scoreSchwelle = 0
     var quellenFilter: Quelle?
+    var suchtext = ""
+    var maxEntfernungMeter: Double = 0   // 0 = aus (nur mit Standort wirksam)
     var kamera: MapCameraPosition = .region(.init(
         center: .init(latitude: 53.55, longitude: 9.99),
         span: .init(latitudeDelta: 0.15, longitudeDelta: 0.25)))
 
-    var gefiltert: [Restaurant] {
+    /// Filtert nach Punkten, Quelle, Volltext und Entfernung; sortiert nach Nähe
+    /// (falls Standort vorhanden), sonst nach Punkten.
+    func gefiltert(standort: CLLocation?) -> [Restaurant] {
         restaurants
             .filter { scoreSchwelle == 0 || ($0.score ?? 0) >= Double(scoreSchwelle) }
             .filter { quellenFilter == nil || $0.quelle == quellenFilter }
-            .sorted { ($0.score ?? 0) > ($1.score ?? 0) }
+            .filter { r in
+                suchtext.isEmpty
+                || r.name.localizedCaseInsensitiveContains(suchtext)
+                || (r.district ?? "").localizedCaseInsensitiveContains(suchtext)
+                || (r.adresse ?? "").localizedCaseInsensitiveContains(suchtext)
+                || (r.notiz ?? "").localizedCaseInsensitiveContains(suchtext)
+            }
+            .filter { r in
+                guard maxEntfernungMeter > 0, let s = standort else { return true }
+                return (r.entfernungMeter(von: s) ?? .greatestFiniteMagnitude) <= maxEntfernungMeter
+            }
+            .sorted { a, b in
+                if let s = standort {
+                    return (a.entfernungMeter(von: s) ?? .greatestFiniteMagnitude)
+                         < (b.entfernungMeter(von: s) ?? .greatestFiniteMagnitude)
+                }
+                return (a.score ?? 0) > (b.score ?? 0)
+            }
     }
 
     /// OSM-Einträge in Hamburg zusätzlich zur Kern-Liste laden (wie der Schalter auf der Website).
@@ -125,6 +146,9 @@ struct RestaurantsView: View {
                         .buttonStyle(.borderedProminent)
                 }
                 ScoreFilter(schwelle: $model.scoreSchwelle)
+                if location.standort != nil {
+                    EntfernungFilter(maxMeter: $model.maxEntfernungMeter)
+                }
                 if model.istHamburg {
                     Toggle("OpenStreetMap/Wheelmap-Einträge ergänzen", isOn: $model.osmErgaenzen)
                         .font(.callout)
@@ -143,6 +167,7 @@ struct RestaurantsView: View {
                 else if zeigtKarte { karte } else { liste }
             }
             .padding(.horizontal)
+            .searchable(text: $model.suchtext, prompt: "In Ergebnissen suchen (Name, Stadtteil, Adresse)")
             .navigationTitle("Essen im Rollstuhl")
             .toolbar {
                 ToolbarItem {
@@ -173,15 +198,6 @@ struct RestaurantsView: View {
         }
     }
 
-    /// Bei vorhandenem Standort nach Entfernung sortieren, sonst wie gehabt nach Score.
-    private var eintraege: [Restaurant] {
-        guard let standort = location.standort else { return model.gefiltert }
-        return model.gefiltert.sorted {
-            ($0.entfernungMeter(von: standort) ?? .greatestFiniteMagnitude)
-                < ($1.entfernungMeter(von: standort) ?? .greatestFiniteMagnitude)
-        }
-    }
-
     private var liste: some View {
         List {
             if model.ergaenzeOSM {
@@ -191,7 +207,7 @@ struct RestaurantsView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            ForEach(eintraege) { r in
+            ForEach(model.gefiltert(standort: location.standort)) { r in
             NavigationLink(value: r) {
                 HStack(spacing: 12) {
                     ScoreBadge(score: r.score)
@@ -219,7 +235,7 @@ struct RestaurantsView: View {
 
     private var karte: some View {
         Map(position: $model.kamera) {
-            ForEach(model.gefiltert) { r in
+            ForEach(model.gefiltert(standort: location.standort)) { r in
                 Annotation(r.name, coordinate: r.koordinate) {
                     NavigationLink(value: r) {
                         ScoreBadge(score: r.score)
