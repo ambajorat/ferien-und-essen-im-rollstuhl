@@ -242,7 +242,7 @@ private struct BarriereOrtZeile: View {
             }
             Spacer()
             Button {
-                In_Apple_Karten.oeffnen(ort)
+                AppleKarten.oeffnen(ort)
             } label: {
                 Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
                     .font(.title2).foregroundStyle(Theme.akzent)
@@ -272,7 +272,7 @@ private struct BarriereMarker: View {
             .background(farbe, in: Circle())
             .overlay(Circle().stroke(.white, lineWidth: 1.5))
             .shadow(radius: 2)
-            .onTapGesture { In_Apple_Karten.oeffnen(ort) }
+            .onTapGesture { AppleKarten.oeffnen(ort) }
             .accessibilityLabel("\(ort.art.label): \(ort.name), \(ort.eignung.label)")
     }
     private var farbe: Color {
@@ -281,7 +281,7 @@ private struct BarriereMarker: View {
 }
 
 /// Öffnet einen Ort in Apple Karten mit Fußweg-Route.
-enum In_Apple_Karten {
+enum AppleKarten {
     static func oeffnen(_ ort: BarriereOrt) {
         let item = MKMapItem(placemark: .init(coordinate: ort.koordinate))
         item.name = ort.name
