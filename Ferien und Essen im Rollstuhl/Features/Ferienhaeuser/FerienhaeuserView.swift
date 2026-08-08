@@ -28,7 +28,9 @@ final class FerienhaeuserModel {
             && (!nurHaustier || u.hundErlaubt == true)
             && (suchtext.isEmpty
                 || u.titel.localizedCaseInsensitiveContains(suchtext)
-                || (u.region ?? "").localizedCaseInsensitiveContains(suchtext))
+                || (u.region ?? "").localizedCaseInsensitiveContains(suchtext)
+                || (u.begruendung ?? "").localizedCaseInsensitiveContains(suchtext)
+                || (u.highlights ?? "").localizedCaseInsensitiveContains(suchtext))
             && (maxFahrzeitMinuten == 0
                 || (u.fahrzeitMinuten(von: standort) ?? .max) <= maxFahrzeitMinuten)
         }
@@ -58,8 +60,6 @@ struct FerienhaeuserView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
-                TextField("Suche (Titel oder Region)", text: $model.suchtext)
-                    .textFieldStyle(.roundedBorder)
                 standortZeile
                 ScoreFilter(schwelle: $model.scoreSchwelle)
                 filterZeile
@@ -76,6 +76,7 @@ struct FerienhaeuserView: View {
                 else if zeigtKarte { karte } else { liste }
             }
             .padding(.horizontal)
+            .searchable(text: $model.suchtext, prompt: "In Ergebnissen suchen (Titel, Region)")
             .navigationTitle("Ferien im Rollstuhl")
             .task {
                 location.anfordern()     // falls beim App-Start noch nicht erteilt
