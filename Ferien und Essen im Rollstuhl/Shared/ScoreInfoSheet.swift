@@ -10,6 +10,9 @@ struct ScoreInfoSheet: View {
                 Section {
                     Text("Jedes Restaurant bekommt 1–10 Punkte. Ab **6 Punkten** gilt es als geeignet. Ein **–** bedeutet: zu wenig Informationen für eine Bewertung.")
                 }
+                Section("Der Filter „5+ / 6+ / 7+ / 8+“ über der Liste") {
+                    Text("Damit blendest du schwächere Einträge aus: **6+** zeigt nur Orte ab 6 von 10 Punkten, **8+** nur ab 8 und so weiter. **alle** zeigt alles – auch noch unbewertete (**–**).")
+                }
                 Section("So setzen sich die Punkte zusammen") {
                     punkteZeile("Barrierefreies WC", "bis 4", "voll barrierefrei 4 · eingeschränkt 2")
                     punkteZeile("Stufenloser Zugang", "bis 3", "stufenlos 3 · eingeschränkt 1,5")
