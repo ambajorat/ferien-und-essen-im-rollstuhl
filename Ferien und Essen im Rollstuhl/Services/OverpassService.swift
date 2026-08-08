@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 struct OverpassAntwort: Codable { let elements: [OverpassElement] }
 struct OverpassElement: Codable {
@@ -40,31 +41,62 @@ enum OverpassService {
         out center 400;
         """
 
-        let ergebnis = try await mitZeitlimit(sekunden: gesamtZeitlimit) {
-            try await ersterErfolg(query: query, stadt: stadt)
-        }
+        let ergebnis = try await elemente(query: query)
+            .compactMap { Restaurant.aus(osmElement: $0, stadt: stadt) }
         inCache(ergebnis, key)
         return ergebnis
     }
 
-    // MARK: - Server gleichzeitig anfragen, erster Erfolg gewinnt
+    // MARK: - Barrierefreie Orte in der Nähe (Toiletten & Behindertenparkplätze)
 
-    private static func ersterErfolg(query: String, stadt: String) async throws -> [Restaurant] {
-        try await withThrowingTaskGroup(of: [Restaurant]?.self) { gruppe in
-            for url in server {
-                gruppe.addTask { try? await frage(url: url, query: query, stadt: stadt) }
-            }
-            for try await antwort in gruppe {
-                if let antwort {           // erste erfolgreiche Antwort
-                    gruppe.cancelAll()
-                    return antwort
+    /// Live-Suche nach erreichbaren Toiletten und Behindertenparkplätzen im
+    /// Umkreis eines Punktes. Datenbasis: OpenStreetMap/Wheelmap (`wheelchair`-Tags).
+    static func barrierefreiePOIs(um zentrum: CLLocationCoordinate2D,
+                                  radiusMeter: Double) async throws -> [BarriereOrt] {
+        let key = poiCacheKey(zentrum, radiusMeter)
+        if let gecacht = poiAusCache(key) { return gecacht }
+
+        let r = Int(radiusMeter.rounded())
+        let umkreis = "\(r),\(zentrum.latitude),\(zentrum.longitude)"
+        let query = """
+        [out:json][timeout:12];
+        (
+          nwr["amenity"="toilets"]["wheelchair"~"yes|limited"](around:\(umkreis));
+          nwr["amenity"="parking"]["capacity:disabled"](around:\(umkreis));
+          nwr["amenity"="parking"]["wheelchair"~"yes|designated"](around:\(umkreis));
+          nwr["amenity"="parking_space"]["parking_space"="disabled"](around:\(umkreis));
+          nwr["amenity"="parking_space"]["wheelchair"="designated"](around:\(umkreis));
+        );
+        out center 400;
+        """
+
+        let ergebnis = try await elemente(query: query)
+            .compactMap { BarriereOrt.aus(osmElement: $0) }
+        poiInCache(ergebnis, key)
+        return ergebnis
+    }
+
+    // MARK: - Server gleichzeitig anfragen, erster Erfolg gewinnt (rohe Elemente)
+
+    /// Fragt alle Server gleichzeitig mit hartem Gesamt-Zeitlimit; erster Erfolg gewinnt.
+    private static func elemente(query: String) async throws -> [OverpassElement] {
+        try await mitZeitlimit(sekunden: gesamtZeitlimit) {
+            try await withThrowingTaskGroup(of: [OverpassElement]?.self) { gruppe in
+                for url in server {
+                    gruppe.addTask { try? await frage(url: url, query: query) }
                 }
+                for try await antwort in gruppe {
+                    if let antwort {           // erste erfolgreiche Antwort
+                        gruppe.cancelAll()
+                        return antwort
+                    }
+                }
+                throw URLError(.cannotConnectToHost)   // alle Server fehlgeschlagen
             }
-            throw URLError(.cannotConnectToHost)   // alle Server fehlgeschlagen
         }
     }
 
-    private static func frage(url: String, query: String, stadt: String) async throws -> [Restaurant] {
+    private static func frage(url: String, query: String) async throws -> [OverpassElement] {
         var req = URLRequest(url: URL(string: url)!)
         req.httpMethod = "POST"
         req.timeoutInterval = 12
@@ -72,8 +104,7 @@ enum OverpassService {
         req.httpBody = "data=\(query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? query)".data(using: .utf8)
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        let antwort = try JSONDecoder().decode(OverpassAntwort.self, from: data)
-        return antwort.elements.compactMap { Restaurant.aus(osmElement: $0, stadt: stadt) }
+        return try JSONDecoder().decode(OverpassAntwort.self, from: data).elements
     }
 
     // MARK: - Hartes Gesamt-Zeitlimit
@@ -123,6 +154,39 @@ enum OverpassService {
     private static func inCache(_ liste: [Restaurant], _ key: String) {
         if let data = try? JSONEncoder().encode(liste) {
             try? data.write(to: cacheDatei(key))
+        }
+    }
+
+    // MARK: - POI-Cache (Toiletten & Parkplätze, gleiche 12-h-Gültigkeit)
+
+    private static func poiCacheKey(_ zentrum: CLLocationCoordinate2D, _ radius: Double) -> String {
+        // Auf 3 Nachkommastellen + gerundeten Radius normalisieren → stabile Keys.
+        String(format: "%.3f,%.3f,%.0f", zentrum.latitude, zentrum.longitude, radius)
+    }
+
+    private static func poiCacheDatei(_ key: String) -> URL {
+        let name = "poi-" + key
+            .replacingOccurrences(of: ".", with: "_")
+            .replacingOccurrences(of: ",", with: "-")
+            .replacingOccurrences(of: "-0", with: "n0") + ".json"
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(name)
+    }
+
+    private static func poiAusCache(_ key: String) -> [BarriereOrt]? {
+        let url = poiCacheDatei(key)
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let datum = attrs[.modificationDate] as? Date,
+              Date().timeIntervalSince(datum) < cacheGueltigkeit,
+              let data = try? Data(contentsOf: url),
+              let liste = try? JSONDecoder().decode([BarriereOrt].self, from: data)
+        else { return nil }
+        return liste
+    }
+
+    private static func poiInCache(_ liste: [BarriereOrt], _ key: String) {
+        if let data = try? JSONEncoder().encode(liste) {
+            try? data.write(to: poiCacheDatei(key))
         }
     }
 }

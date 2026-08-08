@@ -13,7 +13,9 @@ struct RootTabView: View {
                 .tabItem { Label("Essen", systemImage: "fork.knife") }
             FerienhaeuserView().tag(1)
                 .tabItem { Label("Ferien", systemImage: "house.fill") }
-            InfoView().tag(2)
+            NaeheView().tag(2)
+                .tabItem { Label("In der Nähe", systemImage: "figure.roll") }
+            InfoView().tag(3)
                 .tabItem { Label("Info", systemImage: "info.circle") }
         }
         .task { location.anfordern() }   // Standort direkt beim Start holen
