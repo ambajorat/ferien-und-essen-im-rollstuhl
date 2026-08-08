@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="{{ url_for('index') }}">&larr; Zurück</a></p>
+<h1>Prüfen &amp; pushen</h1>
+
+{% if not connected %}
+  <div class="flash">Noch nicht mit OSM verbunden – <a href="{{ url_for('oauth_start') }}">jetzt verbinden</a>.</div>
+{% endif %}
+
+<div class="karte">
+  {% if table == 'belege' %}
+    <strong>{{ row.restaurant_key }}</strong> · Kategorie: {{ row.kategorie }}<br>
+    {{ row.text or "" }}<br>
+    {% for u in (row.foto_urls or []) %}<img class="beleg" src="{{ u }}">{% endfor %}
+  {% else %}
+    <strong>{{ row.name }}</strong> · {{ row.stadt or "" }}<br>
+    {{ row.adresse or "" }}<br>{{ row.notiz or "" }}
+  {% endif %}
+</div>
+
+<form method="post" action="{{ url_for('push', table=table, row_id=row.id) }}">
+  <h3>OSM-Tags setzen</h3>
+  <label>wheelchair (Zugang)</label>
+  <select name="wheelchair">
+    <option value="">– nicht setzen –</option>
+    {% for val in ['yes','limited','no'] %}
+      <option value="{{ val }}" {{ 'selected' if val==wheelchair_vor else '' }}>{{ val }}</option>
+    {% endfor %}
+  </select>
+
+  <label>toilets:wheelchair (WC)</label>
+  <select name="toilets">
+    <option value="">– nicht setzen –</option>
+    {% for val in ['yes','limited','no'] %}
+      <option value="{{ val }}" {{ 'selected' if val==toilets_vor else '' }}>{{ val }}</option>
+    {% endfor %}
+  </select>
+
+  <label>wheelchair:description (optional, sachlich)</label>
+  <input type="text" name="description" placeholder="z. B. Rampe am Seiteneingang">
+
+  <h3>Ziel</h3>
+  {% if table == 'belege' and osm_typ == 'node' %}
+    <label><input type="radio" name="ziel" value="enrich" checked> Bestehenden Knoten anreichern</label>
+    <input type="hidden" name="node_id" value="{{ osm_id }}">
+    <p class="muted">OSM-Node: <code>{{ osm_id }}</code></p>
+  {% elif table == 'belege' %}
+    <p class="flash">Dieser Beleg hat keinen OSM-Node-Bezug (<code>{{ row.restaurant_key }}</code>)
+      – Anreichern nicht möglich. Bitte überspringen oder manuell zuordnen.</p>
+  {% else %}
+    <label><input type="radio" name="ziel" value="create" checked> Neuen Knoten anlegen</label>
+    <label>Name</label>
+    <input type="text" name="name" value="{{ row.name }}">
+    <label>amenity</label>
+    <select name="amenity">
+      {% for a in ['restaurant','cafe','fast_food','bar','biergarten'] %}<option>{{ a }}</option>{% endfor %}
+    </select>
+    <label>lat</label><input type="text" name="lat" value="{{ row.lat or '' }}">
+    <label>lon</label><input type="text" name="lon" value="{{ row.lon or '' }}">
+    <p class="muted">Ohne Koordinaten bitte den Ort erst geocodieren.</p>
+  {% endif %}
+
+  <p style="margin-top:16px">
+    <button type="submit">Nach OSM pushen{% if sandbox %} (Sandbox){% endif %}</button>
+    <button type="submit" class="sekundaer" name="aktion" value="ueberspringen">Überspringen</button>
+  </p>
+</form>
+{% endblock %}

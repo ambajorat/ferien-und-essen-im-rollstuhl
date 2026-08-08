@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<header>
+  <h1 style="margin:0">OSM-Push-Tool {% if sandbox %}<span class="sandbox">· SANDBOX</span>{% endif %}</h1>
+  <div>
+    {% if osm_user %}
+      <span class="muted">OSM: {{ osm_user }}</span>
+      <a class="btn sekundaer" href="{{ url_for('logout') }}">Abmelden</a>
+    {% else %}
+      <a class="btn" href="{{ url_for('oauth_start') }}">Mit OSM verbinden</a>
+    {% endif %}
+  </div>
+</header>
+
+<h2>Belege → bestehende Knoten anreichern ({{ belege|length }})</h2>
+{% for b in belege %}
+  <div class="karte">
+    <strong>{{ b.restaurant_key }}</strong> · {{ b.kategorie }}
+    <span class="muted">{{ b.created_at[:10] }}</span><br>
+    {{ b.text or "" }}<br>
+    {% for u in (b.foto_urls or []) %}<img class="beleg" src="{{ u }}">{% endfor %}
+    <p><a class="btn" href="{{ url_for('review', table='belege', row_id=b.id) }}">Prüfen &amp; pushen</a></p>
+  </div>
+{% else %}<p class="muted">Keine offenen Belege.</p>{% endfor %}
+
+<h2>Vorschläge → neue Knoten anlegen ({{ vorschlaege|length }})</h2>
+{% for v in vorschlaege %}
+  <div class="karte">
+    <strong>{{ v.name }}</strong> · {{ v.stadt or "" }}
+    <span class="muted">{{ v.created_at[:10] }}</span><br>
+    {{ v.adresse or "" }} · Zugang: {{ v.zugang or "?" }} · WC: {{ v.wc or "?" }}<br>
+    {{ v.notiz or "" }}
+    <p><a class="btn" href="{{ url_for('review', table='vorschlaege', row_id=v.id) }}">Prüfen &amp; pushen</a></p>
+  </div>
+{% else %}<p class="muted">Keine offenen Vorschläge.</p>{% endfor %}
+{% endblock %}

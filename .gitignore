@@ -16,3 +16,9 @@ build/
 # Abhängigkeitsmanager (aktuell ungenutzt, sicherheitshalber)
 Pods/
 Carthage/Build/
+
+# OSM-Push-Tool (Python) – Secrets & Artefakte
+osm-push-tool/.env
+osm-push-tool/.venv/
+**/__pycache__/
+*.pyc

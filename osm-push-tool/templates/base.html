@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSM-Push-Tool</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, system-ui, sans-serif; max-width: 820px;
+           margin: 0 auto; padding: 16px; line-height: 1.5; }
+    header { display: flex; justify-content: space-between; align-items: center;
+             gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #8884; padding-bottom: 10px; }
+    a.btn, button { font: inherit; padding: 8px 14px; border-radius: 8px;
+            border: 1px solid #8886; background: #ff8a2a; color: #111; cursor: pointer;
+            text-decoration: none; display: inline-block; }
+    a.btn.sekundaer, button.sekundaer { background: transparent; color: inherit; }
+    .karte { border: 1px solid #8884; border-radius: 10px; padding: 12px; margin: 10px 0; }
+    .flash { background: #ff8a2a22; border: 1px solid #ff8a2a; padding: 8px 12px;
+             border-radius: 8px; margin: 8px 0; }
+    .sandbox { color: #c33; font-weight: 600; }
+    label { display: block; margin: 8px 0 2px; font-weight: 600; }
+    select, input[type=text] { font: inherit; padding: 6px 8px; border-radius: 6px;
+            border: 1px solid #8886; width: 100%; max-width: 340px; }
+    img.beleg { height: 120px; border-radius: 8px; margin-right: 8px; vertical-align: top; }
+    .muted { color: #8889; }
+    code { background: #8882; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  {% with messages = get_flashed_messages() %}
+    {% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</body>
+</html>
