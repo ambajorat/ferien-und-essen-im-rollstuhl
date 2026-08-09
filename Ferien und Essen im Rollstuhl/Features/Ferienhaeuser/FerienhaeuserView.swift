@@ -85,6 +85,7 @@ final class FerienhaeuserModel {
 struct FerienhaeuserView: View {
     @State private var model = FerienhaeuserModel()
     @State private var zeigtKarte = false
+    @State private var zeigtVorschlag = false
     @State private var kamera: MapCameraPosition = .userLocation(fallback: .region(.init(
         center: .init(latitude: 53.7, longitude: 10.0),
         span: .init(latitudeDelta: 4.5, longitudeDelta: 7.0))))
@@ -113,6 +114,12 @@ struct FerienhaeuserView: View {
             .padding(.horizontal)
             .searchable(text: $model.suchtext, prompt: "In Ergebnissen suchen (Titel, Region)")
             .navigationTitle("Ferien im Rollstuhl")
+            .toolbar {
+                ToolbarItem {
+                    Button("Unterkunft vorschlagen", systemImage: "plus") { zeigtVorschlag = true }
+                }
+            }
+            .sheet(isPresented: $zeigtVorschlag) { UnterkunftVorschlagSheet() }
             .task {
                 location.anfordern()     // falls beim App-Start noch nicht erteilt
                 // Nur beim ersten Erscheinen laden – nicht bei jeder Rückkehr

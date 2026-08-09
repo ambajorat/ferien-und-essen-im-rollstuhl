@@ -37,6 +37,16 @@ struct NeuerVorschlag: Codable {
     var osm_freigabe: Bool = false   // Einwilligung: Angabe darf an OSM (ODbL)
 }
 
+/// Unterkunfts-Vorschlag (Ferien-Projekt, Tabelle "unterkunft_vorschlaege", Status "offen").
+/// Unterkünfte sind URL-basiert – der Link zum Inserat ist das Kernfeld.
+struct NeuerUnterkunftVorschlag: Codable {
+    var url: String
+    var titel: String
+    var region: String?
+    var notiz: String?          // warum barrierefrei / Hinweise
+    var einreicher: String?
+}
+
 /// Meldung unangemessener Inhalte (App-Store-Pflicht bei User-Generated Content).
 /// Tabelle "meldungen" in beiden Supabase-Projekten anlegen – siehe README.
 /// Referenziert entweder eine Bewertung oder einen Beleg.
