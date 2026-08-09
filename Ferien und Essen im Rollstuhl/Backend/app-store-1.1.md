@@ -16,7 +16,7 @@ Alles copy-paste-fertig. Zeichenlimits sind eingehalten (in Klammern die Länge)
 | **Copyright** | `© 2026 André M. Bajorat` |
 | **Support-URL** | `https://ploetzlich-querschnitt.de` |
 | **Marketing-URL** (optional) | `https://ploetzlich-querschnitt.de` |
-| **Datenschutz-URL** (Pflicht) | `https://ploetzlich-querschnitt.de/datenschutz-app` ⚠️ **noch anlegen** – die bestehende `/datenschutz` ist nur die Website-Erklärung und deckt die App nicht ab (siehe `datenschutz-app.html`) |
+| **Datenschutz-URL** (Pflicht) | `https://ploetzlich-querschnitt.de/datenschutzerklaerung-app-barrierefrei-unterwegs/` ✅ live |
 
 ## 2. Keywords (max 100 Zeichen, Komma-getrennt, keine Leerzeichen)
 
@@ -103,14 +103,11 @@ jede Bewertung/jedes Foto hat eine Melden-Funktion (••• bzw. Flaggen-Symbo
 Datenquellen: eigene Tests + OpenStreetMap-Mitwirkende (ODbL, Attribution im Info-Tab).
 ```
 
-## 9. Screenshots
-Siehe separates Verzeichnis `Backend/AppStore-Screenshots/` (per Simulator erzeugt).
-Pflicht: **iPhone 6.7"** (1290×2796) – Apple skaliert daraus die kleineren Größen.
-Empfohlene Auswahl (Reihenfolge = Wirkung):
-1. „In der Nähe" – Liste mit Toiletten/Parkplätzen/Hotels + Kennzeichnungen
-2. „In der Nähe" – Karte mit Markern
-3. Ferien – Zielort-Suche + Fahrzeit-Sortierung
-4. Essen – Liste mit Bewertungs-Badges
-5. Ein Detail (z. B. Unterkunft) oder das Bewertung-erklärt-Sheet
-```
-```
+## 9. Screenshots (erzeugt, direkt hochladbar)
+- **iPhone 6,9"** (1320×2868): `Backend/AppStore-Screenshots/` – 4 Stück
+  (In der Nähe, Essen, Ferien, Info).
+- **iPad 13"** (2064×2752): `Backend/AppStore-Screenshots-iPad/` – 3 Stück
+  (In der Nähe, Essen, Ferien). **Pflicht**, weil die App iPad unterstützt.
+
+Optional ergänzbar (im Xcode-Simulator per Cmd+S, da hier kein Tippen möglich war):
+Karten-Ansicht mit Markern, Zielort-Suche mit variabler Fahrzeit, ein Detail.
