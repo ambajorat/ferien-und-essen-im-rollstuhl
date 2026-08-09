@@ -11,7 +11,7 @@ Konzept: siehe `../Ferien und Essen im Rollstuhl/Backend/osm-rueckspielung-konze
 1. **Supabase-Migration** ausgeführt: `Backend/osm_rueckspielung.sql`
    (Spalten `osm_freigabe`, `osm_push`, `osm_status`, …).
 2. **OSM-OAuth-App** registriert: osm.org → *Einstellungen → OAuth 2 applications*
-   → neue App, Redirect-URI `https://DEIN-VPS/oauth/callback`,
+   → neue App, Redirect-URI `https://osm-push.ploetzlich-querschnitt.de/oauth/callback`,
    Scopes `read_prefs` + `write_api`. Client-ID/Secret notieren.
 3. **OSM-Konto** für die Edits: dein bestehendes Konto **`ploetzlich-querschnitt`**.
    Damit einloggen, wenn das Tool „Mit OSM verbinden" anbietet. (Da du echter
