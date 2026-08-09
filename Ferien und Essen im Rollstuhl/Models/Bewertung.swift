@@ -37,14 +37,14 @@ struct NeuerVorschlag: Codable {
     var osm_freigabe: Bool = false   // Einwilligung: Angabe darf an OSM (ODbL)
 }
 
-/// Unterkunfts-Vorschlag (Ferien-Projekt, Tabelle "unterkunft_vorschlaege", Status "offen").
-/// Unterkünfte sind URL-basiert – der Link zum Inserat ist das Kernfeld.
+/// Unterkunfts-Vorschlag → Ferien-Projekt, Tabelle "vorschlaege", Status "neu".
+/// Der Wochen-Agent verarbeitet status=neu automatisch: URL scrapen, mit Claude
+/// bewerten, importieren und im Digest melden. Unterkünfte sind URL-basiert.
 struct NeuerUnterkunftVorschlag: Codable {
     var url: String
-    var titel: String
-    var region: String?
-    var notiz: String?          // warum barrierefrei / Hinweise
-    var einreicher: String?
+    var kommentar: String?      // warum barrierefrei / Hinweise
+    var name: String?           // wer vorschlägt (optional)
+    var status: String = "neu"
 }
 
 /// Meldung unangemessener Inhalte (App-Store-Pflicht bei User-Generated Content).

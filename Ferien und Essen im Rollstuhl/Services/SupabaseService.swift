@@ -56,9 +56,9 @@ struct SupabaseService {
         _ = try await request("vorschlaege", methode: "POST", body: vorschlag)
     }
 
-    /// Unterkunfts-Vorschlag (Ferien-Projekt, Tabelle "unterkunft_vorschlaege").
+    /// Unterkunfts-Vorschlag → bestehende Pipeline (Ferien-Projekt, Tabelle "vorschlaege").
     func sende(unterkunftVorschlag: NeuerUnterkunftVorschlag) async throws {
-        _ = try await request("unterkunft_vorschlaege", methode: "POST", body: unterkunftVorschlag)
+        _ = try await request("vorschlaege", methode: "POST", body: unterkunftVorschlag)
     }
 
     // MARK: Belege (Detail-Vorschläge + Fotos zu bestehenden Restaurants)

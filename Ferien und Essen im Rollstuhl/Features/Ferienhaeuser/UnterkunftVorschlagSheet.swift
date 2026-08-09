@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// Unterkunft vorschlagen → Supabase-Tabelle "unterkunft_vorschlaege" (Ferien-Projekt),
-/// Status "offen". André prüft und übernimmt geeignete in die kuratierte Liste.
+/// Unterkunft vorschlagen → Supabase-Tabelle "vorschlaege" (Ferien-Projekt), Status "neu".
+/// Der Wochen-Agent verarbeitet den Vorschlag automatisch: URL scrapen, mit Claude
+/// bewerten, in die kuratierte Liste importieren und im Digest melden.
 struct UnterkunftVorschlagSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var url = ""
-    @State private var titel = ""
-    @State private var region = ""
-    @State private var notiz = ""
+    @State private var kommentar = ""
     @State private var einreicher = ""
     @State private var sendet = false
     @State private var danke = false
@@ -16,27 +15,25 @@ struct UnterkunftVorschlagSheet: View {
     /// Grobe Plausibilität: sieht es nach einem Link aus?
     private var linkOk: Bool {
         let u = url.trimmingCharacters(in: .whitespaces).lowercased()
-        return u.contains(".") && (u.hasPrefix("http") || !u.contains(" "))
+        return u.contains(".") && !u.contains(" ") && u.count >= 6
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Unterkunft") {
+                Section {
                     TextField("Link zur Unterkunft (Website)", text: $url)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    TextField("Name/Titel", text: $titel)
-                    TextField("Region (z. B. Ostsee, Allgäu)", text: $region)
-                }
-                Section {
-                    TextField("Warum barrierefrei? Hinweise zur Zugänglichkeit",
-                              text: $notiz, axis: .vertical).lineLimit(2...5)
                 } header: {
-                    Text("Barrierefreiheit")
+                    Text("Unterkunft")
                 } footer: {
-                    Text("Kurz beschreiben, was die Unterkunft rollstuhlgerecht macht – das hilft bei der Prüfung.")
+                    Text("Der Link genügt – Titel und Bewertung werden bei der Prüfung automatisch ergänzt.")
+                }
+                Section("Warum barrierefrei? (optional)") {
+                    TextField("z. B. stufenloser Zugang, rollstuhlgerechtes Bad …",
+                              text: $kommentar, axis: .vertical).lineLimit(2...5)
                 }
                 Section {
                     TextField("Dein Name (optional)", text: $einreicher)
@@ -48,13 +45,15 @@ struct UnterkunftVorschlagSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(sendet ? "Sendet…" : "Absenden") { absenden() }
-                        .disabled(titel.isEmpty || !linkOk || sendet)
+                        .disabled(!linkOk || sendet)
                 }
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
             }
             .alert("Danke!", isPresented: $danke) {
                 Button("OK") { dismiss() }
-            } message: { Text("Dein Vorschlag wurde eingereicht und wird geprüft.") }
+            } message: {
+                Text("Dein Vorschlag wurde eingereicht und wird geprüft.")
+            }
             .alert("Nicht gesendet", isPresented: .init(
                 get: { fehler != nil }, set: { if !$0 { fehler = nil } })) {
                 Button("OK") { fehler = nil }
@@ -68,10 +67,8 @@ struct UnterkunftVorschlagSheet: View {
             defer { sendet = false }
             let v = NeuerUnterkunftVorschlag(
                 url: url.trimmingCharacters(in: .whitespaces),
-                titel: titel.trimmingCharacters(in: .whitespaces),
-                region: region.nilWennLeer,
-                notiz: notiz.nilWennLeer,
-                einreicher: einreicher.nilWennLeer)
+                kommentar: kommentar.nilWennLeer,
+                name: einreicher.nilWennLeer)
             do {
                 try await SupabaseService.ferien.sende(unterkunftVorschlag: v)
                 danke = true
