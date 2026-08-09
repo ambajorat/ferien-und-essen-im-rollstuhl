@@ -23,7 +23,9 @@ enum OverpassService {
     ]
 
     /// Maximale Wartezeit für die gesamte Abfrage (über alle Server).
-    static let gesamtZeitlimit: Double = 15
+    /// Großzügig, weil die POI-Abfrage (Toiletten+Parkplätze+Hotels) bei
+    /// überlastetem Overpass sonst zu oft ins Zeitlimit läuft.
+    static let gesamtZeitlimit: Double = 25
     /// Wie lange ein gecachtes Ergebnis gültig bleibt.
     static let cacheGueltigkeit: TimeInterval = 12 * 3600
 
@@ -60,7 +62,7 @@ enum OverpassService {
         let umkreis = "\(r),\(zentrum.latitude),\(zentrum.longitude)"
         let gastro = "restaurant|cafe|fast_food|bar|biergarten|pub|ice_cream"
         let query = """
-        [out:json][timeout:12];
+        [out:json][timeout:22];
         (
           nwr["amenity"="toilets"]["wheelchair"~"yes|limited"](around:\(umkreis));
           nwr["amenity"~"\(gastro)"]["wheelchair:toilets"~"yes|limited"](around:\(umkreis));
@@ -74,10 +76,17 @@ enum OverpassService {
         out center 400;
         """
 
-        let ergebnis = try await elemente(query: query)
-            .compactMap { BarriereOrt.aus(osmElement: $0) }
-        poiInCache(ergebnis, key)
-        return ergebnis
+        do {
+            let ergebnis = try await elemente(query: query)
+                .compactMap { BarriereOrt.aus(osmElement: $0) }
+            poiInCache(ergebnis, key)
+            return ergebnis
+        } catch {
+            // Live-Abfrage fehlgeschlagen (Overpass überlastet) → letzten bekannten
+            // Stand zeigen statt Fehler. Nur wenn gar nichts da ist, weiterwerfen.
+            if let alt = poiAusCache(key, ignoriereAlter: true) { return alt }
+            throw error
+        }
     }
 
     // MARK: - Server gleichzeitig anfragen, erster Erfolg gewinnt (rohe Elemente)
@@ -103,7 +112,7 @@ enum OverpassService {
     private static func frage(url: String, query: String) async throws -> [OverpassElement] {
         var req = URLRequest(url: URL(string: url)!)
         req.httpMethod = "POST"
-        req.timeoutInterval = 12
+        req.timeoutInterval = 22
         req.setValue(AppConfig.userAgent, forHTTPHeaderField: "User-Agent")
         req.httpBody = "data=\(query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? query)".data(using: .utf8)
         let (data, resp) = try await URLSession.shared.data(for: req)
@@ -164,8 +173,9 @@ enum OverpassService {
     // MARK: - POI-Cache (Toiletten & Parkplätze, gleiche 12-h-Gültigkeit)
 
     private static func poiCacheKey(_ zentrum: CLLocationCoordinate2D, _ radius: Double) -> String {
-        // Auf 3 Nachkommastellen + gerundeten Radius normalisieren → stabile Keys.
-        String(format: "%.3f,%.3f,%.0f", zentrum.latitude, zentrum.longitude, radius)
+        // Bewusst grob (2 Nachkommastellen ≈ 1,1 km): GPS wackelt beim Öffnen leicht;
+        // so treffen nahe Positionen denselben Cache → öfter sofort da, weniger Anfragen.
+        String(format: "%.2f,%.2f,%.0f", zentrum.latitude, zentrum.longitude, radius)
     }
 
     private static func poiCacheDatei(_ key: String) -> URL {
@@ -177,11 +187,12 @@ enum OverpassService {
             .appendingPathComponent(name)
     }
 
-    private static func poiAusCache(_ key: String) -> [BarriereOrt]? {
+    /// `ignoriereAlter` = auch abgelaufenen Cache liefern (Fallback bei Overpass-Ausfall).
+    private static func poiAusCache(_ key: String, ignoriereAlter: Bool = false) -> [BarriereOrt]? {
         let url = poiCacheDatei(key)
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
               let datum = attrs[.modificationDate] as? Date,
-              Date().timeIntervalSince(datum) < cacheGueltigkeit,
+              ignoriereAlter || Date().timeIntervalSince(datum) < cacheGueltigkeit,
               let data = try? Data(contentsOf: url),
               let liste = try? JSONDecoder().decode([BarriereOrt].self, from: data)
         else { return nil }
