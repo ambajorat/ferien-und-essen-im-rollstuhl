@@ -152,6 +152,16 @@ def overpass(iso: str, cell: float = CELL_GRAD,
     return elemente
 
 
+def ist_reichhaltig(el: dict) -> bool:
+    """Hat der Eintrag echte Info? (Barrierefreiheits-Beschreibung oder ≥4 Sterne).
+    Filter für den kuratierten Feed – flache „nur wheelchair=yes"-Einträge fliegen raus."""
+    t = el.get("tags", {})
+    if t.get("wheelchair:description:de") or t.get("wheelchair:description"):
+        return True
+    m = re.match(r"\d+", t.get("stars", "") or "")
+    return bool(m and int(m.group()) >= 4)
+
+
 def to_unterkunft(el: dict) -> dict | None:
     """Overpass-Element -> unterkuenfte.json-Eintrag (oder None)."""
     tags = el.get("tags", {})
@@ -237,6 +247,9 @@ def main() -> int:
     ap.add_argument("--no-cache", action="store_true", help="Cache ignorieren, frisch laden")
     ap.add_argument("--cache-ttl-hours", type=float, default=CACHE_TTL_STUNDEN,
                     help="Wie lange gecachte Overpass-Daten gültig bleiben")
+    ap.add_argument("--alle", action="store_true",
+                    help="auch flache OSM-Hotels aufnehmen (Standard: nur reichhaltige – "
+                         "mit Barrierefreiheits-Beschreibung oder ≥4 Sternen)")
     args = ap.parse_args()
     laender = [x.strip().upper() for x in args.laender.split(",") if x.strip()]
 
@@ -244,22 +257,36 @@ def main() -> int:
     print(f"Kuratierte Einträge: {len(kuratiert)} "
           f"(davon Hotels: {sum(1 for u in kuratiert if u.get('typ') == 'hotel')})")
 
+    if args.alle:
+        print("Filter: AUS (--alle) – auch flache Einträge")
+    else:
+        print("Filter: nur reichhaltige (Beschreibung oder ≥4 Sterne)")
+
     osm_hotels: list[dict] = []
     gesehen: set[str] = set()
+    duenn_gesamt = 0
     for iso in laender:
         print(f"→ {iso}: frage Overpass …", flush=True)
         elemente = overpass(iso, cell=args.cell_grad,
                             use_cache=not args.no_cache, ttl_h=args.cache_ttl_hours)
-        neu = 0
+        neu = duenn = 0
         for el in elemente:
             u = to_unterkunft(el)
             if not u or u["url"] in gesehen:
                 continue
+            if not args.alle and not ist_reichhaltig(el):
+                duenn += 1
+                continue
             gesehen.add(u["url"])
             osm_hotels.append(u)
             neu += 1
-        print(f"   {iso}: {len(elemente)} Elemente → {neu} Hotels")
+        duenn_gesamt += duenn
+        print(f"   {iso}: {len(elemente)} Elemente → {neu} Hotels "
+              f"({duenn} zu dünn übersprungen)")
         time.sleep(1)
+    if duenn_gesamt:
+        print(f"Insgesamt {duenn_gesamt} flache Einträge übersprungen "
+              f"(mit --alle würden sie aufgenommen).")
 
     # Dubletten gegen kuratierte Liste entfernen
     ohne_dubletten = [u for u in osm_hotels if not ist_dublette(u, kuratiert)]

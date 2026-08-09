@@ -18,10 +18,20 @@ python3 osm_hotels.py                       # DE + Nachbarn → osm-hotels.json
 python3 osm_hotels.py --laender DE          # nur ein Land
 python3 osm_hotels.py --merge               # + Vorschau unterkuenfte.with-osm.json
 python3 osm_hotels.py --merge --write       # unterkuenfte.json IN PLACE aktualisieren
+python3 osm_hotels.py --alle                # ohne Qualitätsfilter (alle OSM-Hotels)
 ```
 
 Im Wochen-Agenten genügt danach `--merge --write`, dann wird `unterkuenfte.json`
 wie gewohnt mit dem Git-Push veröffentlicht.
+
+**Qualitätsfilter (Standard an):** Damit der kuratierte Feed nicht von tausenden
+flachen Einträgen (nur `wheelchair=yes`, keine Details) überschwemmt wird, nimmt der
+Agent standardmäßig **nur reichhaltige** OSM-Hotels auf: solche mit einer
+Barrierefreiheits-Beschreibung (`wheelchair:description`) **oder** ≥ 4 Sternen.
+`--alle` hebt den Filter auf. Ohne Filter liefert z.B. allein die Schweiz ~1.200
+Hotels; mit Filter bleibt die informative Teilmenge übrig. Für den **Live-Layer im
+Tab „In der Nähe"** gilt der Filter nicht – dort fragt die App Overpass direkt ab
+und zeigt (wenige) Treffer im Umkreis ohnehin unkuratiert.
 
 ## 1. Overpass-Query — warum gekachelt
 
