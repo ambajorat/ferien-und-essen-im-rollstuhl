@@ -53,6 +53,13 @@ enum OverpassService {
 
     /// Live-Suche nach erreichbaren Toiletten und Behindertenparkplätzen im
     /// Umkreis eines Punktes. Datenbasis: OpenStreetMap/Wheelmap (`wheelchair`-Tags).
+    /// Letzter bekannter Stand für diesen Umkreis (auch abgelaufen), sofort & ohne Netz.
+    /// Für „stale-while-revalidate": erst anzeigen, dann im Hintergrund aktualisieren.
+    static func poiCacheStand(um zentrum: CLLocationCoordinate2D,
+                              radiusMeter: Double) -> [BarriereOrt]? {
+        poiAusCache(poiCacheKey(zentrum, radiusMeter), ignoriereAlter: true)
+    }
+
     static func barrierefreiePOIs(um zentrum: CLLocationCoordinate2D,
                                   radiusMeter: Double) async throws -> [BarriereOrt] {
         let key = poiCacheKey(zentrum, radiusMeter)

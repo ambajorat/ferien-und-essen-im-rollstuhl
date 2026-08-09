@@ -46,9 +46,10 @@ final class NaeheModel {
         }.joined(separator: " · ")
     }
 
-    /// Suchradius: folgt dem Entfernungsfilter, sonst 2,5 km (1–5 km).
+    /// Suchradius: folgt dem Entfernungsfilter, sonst 2 km (1–5 km).
+    /// Bewusst nicht zu groß – kleinere Umkreise laden bei überlastetem Overpass schneller.
     private var suchRadius: Double {
-        min(5000, max(1000, maxEntfernungMeter > 0 ? maxEntfernungMeter : 2500))
+        min(5000, max(1000, maxEntfernungMeter > 0 ? maxEntfernungMeter : 2000))
     }
 
     /// „In meiner Nähe“ – um den aktuellen Standort laden.
@@ -79,10 +80,19 @@ final class NaeheModel {
         let generation = ladeGeneration
         func aktuell() -> Bool { generation == ladeGeneration }
 
-        laedt = true; fehler = nil
+        fehler = nil
         self.zentrum = zentrum
         kamera = .region(.init(center: zentrum,
                                span: .init(latitudeDelta: 0.05, longitudeDelta: 0.05)))
+
+        // Stale-while-revalidate: letzten bekannten Stand sofort zeigen (kein Spinner),
+        // dann im Hintergrund aktualisieren. Spinner nur, wenn wir gar nichts haben.
+        if let cache = OverpassService.poiCacheStand(um: zentrum, radiusMeter: suchRadius) {
+            orte = cache
+            laedt = false
+        } else {
+            laedt = true
+        }
         defer { if aktuell() { laedt = false } }
 
         do {
@@ -95,6 +105,7 @@ final class NaeheModel {
             }
         } catch {
             guard aktuell() else { return }
+            // Nur Fehler zeigen, wenn wir wirklich nichts anzeigen können.
             if orte.isEmpty { fehler = "Daten konnten nicht geladen werden." }
         }
     }
@@ -113,9 +124,12 @@ struct NaeheView: View {
                     TextField("Adresse oder Ort", text: $model.adresse)
                         .textFieldStyle(.roundedBorder)
                         .submitLabel(.search)
-                        .onSubmit { Task { await model.ladenFuerAdresse() } }
-                    Button("Suchen") { Task { await model.ladenFuerAdresse() } }
-                        .buttonStyle(.borderedProminent)
+                        .onSubmit { tastaturSchliessen(); Task { await model.ladenFuerAdresse() } }
+                    Button("Suchen") {
+                        tastaturSchliessen()
+                        Task { await model.ladenFuerAdresse() }
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
 
                 artFilter
@@ -188,6 +202,7 @@ struct NaeheView: View {
             }
         }
         .listStyle(.plain)
+        .scrollDismissesKeyboard(.immediately)
     }
 
     private var karte: some View {

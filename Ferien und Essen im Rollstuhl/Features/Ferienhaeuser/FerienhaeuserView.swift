@@ -153,6 +153,7 @@ struct FerienhaeuserView: View {
     }
 
     private func sucheOrt() {
+        tastaturSchliessen()
         Task {
             await model.sucheZielort()
             if let z = model.zielKoordinate {
@@ -239,6 +240,7 @@ struct FerienhaeuserView: View {
             }
         }
         .listStyle(.plain)
+        .scrollDismissesKeyboard(.immediately)
         .navigationDestination(for: Unterkunft.self) { UnterkunftDetailView(unterkunft: $0) }
     }
 

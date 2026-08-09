@@ -141,9 +141,12 @@ struct RestaurantsView: View {
                 HStack {
                     TextField("Deine Stadt", text: $model.stadt)
                         .textFieldStyle(.roundedBorder)
-                        .onSubmit { Task { await model.laden() } }
-                    Button("Anzeigen") { Task { await model.laden() } }
-                        .buttonStyle(.borderedProminent)
+                        .onSubmit { tastaturSchliessen(); Task { await model.laden() } }
+                    Button("Anzeigen") {
+                        tastaturSchliessen()
+                        Task { await model.laden() }
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
                 ScoreFilter(schwelle: $model.scoreSchwelle)
                 if location.standort != nil {
@@ -230,6 +233,7 @@ struct RestaurantsView: View {
             }
         }
         .listStyle(.plain)
+        .scrollDismissesKeyboard(.immediately)
         .navigationDestination(for: Restaurant.self) { RestaurantDetailView(restaurant: $0) }
     }
 
