@@ -16,7 +16,7 @@ Alles copy-paste-fertig. Zeichenlimits sind eingehalten (in Klammern die Länge)
 | **Copyright** | `© 2026 André M. Bajorat` |
 | **Support-URL** | `https://ploetzlich-querschnitt.de` |
 | **Marketing-URL** (optional) | `https://ploetzlich-querschnitt.de` |
-| **Datenschutz-URL** (Pflicht) | `https://ploetzlich-querschnitt.de/datenschutz` |
+| **Datenschutz-URL** (Pflicht) | `https://ploetzlich-querschnitt.de/datenschutz-app` ⚠️ **noch anlegen** – die bestehende `/datenschutz` ist nur die Website-Erklärung und deckt die App nicht ab (siehe `datenschutz-app.html`) |
 
 ## 2. Keywords (max 100 Zeichen, Komma-getrennt, keine Leerzeichen)
 

@@ -1,10 +1,12 @@
-# Datenschutzerklärung – App „Ferien und Essen im Rollstuhl“
+# Datenschutzerklärung – App „Barrierefrei unterwegs“
 
 **Stand: August 2026**
 
 > ⚠️ Vorlage, keine Rechtsberatung. Bitte vor Veröffentlichung anwaltlich prüfen
-> lassen und die Platzhalter (⟨…⟩) ausfüllen. Zu hosten z. B. unter
-> `https://ploetzlich-querschnitt.de/datenschutz`.
+> lassen und die Platzhalter (⟨…⟩) ausfüllen. Als **eigene Seite** hosten (die
+> bestehende Website-Datenschutzerklärung deckt die App nicht ab!), z. B. unter
+> `https://ploetzlich-querschnitt.de/datenschutz-app` – **diese** URL dann in
+> App Store Connect als Datenschutz-URL eintragen.
 
 ## 1. Verantwortlicher
 
@@ -15,9 +17,10 @@ E-Mail: b@jorat.de
 
 ## 2. Überblick
 
-Diese Erklärung gilt für die iOS-App „Ferien und Essen im Rollstuhl“. Die App
-zeigt kuratierte und Community-basierte Informationen zu barrierefreien
-Restaurants und Ferienunterkünften. Es gibt **keine Benutzerkonten** und **keine
+Diese Erklärung gilt für die iOS-App „Barrierefrei unterwegs“. Die App zeigt
+kuratierte und Community-basierte Informationen zu barrierefreien Restaurants,
+Ferienunterkünften sowie Orten in der Nähe (barrierefreie Toiletten,
+Behindertenparkplätze, Hotels). Es gibt **keine Benutzerkonten** und **keine
 Registrierung**. Es findet **kein Tracking**, keine Werbung und keine
 Analyse-/Statistik-Auswertung statt.
 
