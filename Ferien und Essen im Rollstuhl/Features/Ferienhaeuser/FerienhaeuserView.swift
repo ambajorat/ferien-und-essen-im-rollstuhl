@@ -17,8 +17,35 @@ final class FerienhaeuserModel {
     var nurGeeignet = true       // Kern der App: standardmäßig nur rollstuhlgeeignete
     var maxFahrzeitMinuten = 0   // 0 = aus
 
+    // Zielort: Ort/Adresse eingeben → Fahrzeiten & Sortierung beziehen sich darauf
+    // (statt auf den GPS-Standort). Sinnvoll, weil man Urlaub meist an einem Zielort plant.
+    var zielOrt = ""
+    var zielKoordinate: CLLocation?
+    var suchtOrt = false
+
+    /// Bezugspunkt für Fahrzeit & Sortierung: eingegebener Zielort, sonst GPS-Standort.
+    func bezug(standort: CLLocation?) -> CLLocation? { zielKoordinate ?? standort }
+
+    /// Geokodiert den eingegebenen Zielort (Nominatim). Leer = zurück auf GPS.
+    func sucheZielort() async {
+        let text = zielOrt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { zielKoordinate = nil; return }
+        suchtOrt = true; defer { suchtOrt = false }
+        if let t = try? await NominatimService.shared.suche(stadt: text),
+           let lat = Double(t.lat), let lon = Double(t.lon) {
+            zielKoordinate = CLLocation(latitude: lat, longitude: lon)
+        } else {
+            fehler = "Ort nicht gefunden."
+        }
+    }
+
+    func zielortZuruecksetzen() {
+        zielOrt = ""; zielKoordinate = nil
+    }
+
     func gefiltert(standort: CLLocation?) -> [Unterkunft] {
-        alle.filter { u in
+        let bezugspunkt = bezug(standort: standort)
+        return alle.filter { u in
             (!nurGeeignet || u.geeignet == true)
             && (scoreSchwelle == 0 || (u.score ?? 0) >= scoreSchwelle)
             && (typ == nil || u.typ == typ)
@@ -32,9 +59,16 @@ final class FerienhaeuserModel {
                 || (u.begruendung ?? "").localizedCaseInsensitiveContains(suchtext)
                 || (u.highlights ?? "").localizedCaseInsensitiveContains(suchtext))
             && (maxFahrzeitMinuten == 0
-                || (u.fahrzeitMinuten(von: standort) ?? .max) <= maxFahrzeitMinuten)
+                || (u.fahrzeitMinuten(von: bezugspunkt) ?? .max) <= maxFahrzeitMinuten)
         }
-        .sorted { ($0.score ?? 0) > ($1.score ?? 0) }
+        .sorted { a, b in
+            // Mit Bezugspunkt nach Nähe (Fahrzeit) sortieren, sonst nach Punkten.
+            if let bezugspunkt {
+                return (a.fahrzeitMinuten(von: bezugspunkt) ?? .max)
+                     < (b.fahrzeitMinuten(von: bezugspunkt) ?? .max)
+            }
+            return (a.score ?? 0) > (b.score ?? 0)
+        }
     }
 
     func laden() async {
@@ -60,6 +94,7 @@ struct FerienhaeuserView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
+                ortEingabe
                 standortZeile
                 ScoreFilter(schwelle: $model.scoreSchwelle)
                 filterZeile
@@ -87,15 +122,51 @@ struct FerienhaeuserView: View {
         }
     }
 
+    /// Zielort eingeben – Fahrzeiten & Sortierung beziehen sich dann darauf.
+    private var ortEingabe: some View {
+        HStack {
+            TextField("Zielort (z. B. Ostsee, Hamburg)", text: $model.zielOrt)
+                .textFieldStyle(.roundedBorder)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .onSubmit { sucheOrt() }
+                .overlay(alignment: .trailing) {
+                    if model.zielKoordinate != nil {
+                        Button { model.zielortZuruecksetzen() } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain).padding(.trailing, 6)
+                        .accessibilityLabel("Zielort löschen")
+                    }
+                }
+            Button("Suchen") { sucheOrt() }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.suchtOrt)
+        }
+    }
+
+    private func sucheOrt() {
+        Task {
+            await model.sucheZielort()
+            if let z = model.zielKoordinate {
+                kamera = .region(.init(center: z.coordinate,
+                                       span: .init(latitudeDelta: 1.2, longitudeDelta: 1.2)))
+            }
+        }
+    }
+
     /// Zeigt, worauf sich die Fahrzeiten gerade beziehen.
     @ViewBuilder private var standortZeile: some View {
         HStack(spacing: 6) {
-            Image(systemName: location.standort != nil ? "location.fill" : "location.slash")
-                .foregroundStyle(location.standort != nil ? Theme.akzent : .secondary)
-            if location.standort != nil {
+            if model.zielKoordinate != nil {
+                Image(systemName: "mappin.circle.fill").foregroundStyle(Theme.akzent)
+                Text("Fahrzeiten & Reihenfolge ab „\(model.zielOrt)“")
+            } else if location.standort != nil {
+                Image(systemName: "location.fill").foregroundStyle(Theme.akzent)
                 Text("Fahrzeiten ab deinem aktuellen Standort")
             } else if location.status == .denied || location.status == .restricted {
-                Text("Fahrzeiten ab Pinneberg – Standort in den Einstellungen freigeben")
+                Image(systemName: "location.slash").foregroundStyle(.secondary)
+                Text("Fahrzeiten ab Pinneberg – Zielort eingeben oder Standort freigeben")
                 Spacer()
                 Button("Einstellungen") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -103,7 +174,8 @@ struct FerienhaeuserView: View {
                     }
                 }
             } else {
-                Text("Standort wird ermittelt … (bis dahin: Fahrzeiten ab Pinneberg)")
+                Image(systemName: "location.slash").foregroundStyle(.secondary)
+                Text("Zielort eingeben – oder Standort wird ermittelt (bis dahin: ab Pinneberg)")
             }
             Spacer(minLength: 0)
         }
@@ -155,7 +227,9 @@ struct FerienhaeuserView: View {
 
     private var liste: some View {
         List(model.gefiltert(standort: location.standort)) { u in
-            NavigationLink(value: u) { UnterkunftZeile(u: u, standort: location.standort) }
+            NavigationLink(value: u) {
+                UnterkunftZeile(u: u, standort: model.bezug(standort: location.standort))
+            }
         }
         .listStyle(.plain)
         .navigationDestination(for: Unterkunft.self) { UnterkunftDetailView(unterkunft: $0) }
