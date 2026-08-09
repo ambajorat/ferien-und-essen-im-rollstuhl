@@ -27,3 +27,6 @@ osm-push-tool/.venv/
 **/Backend/.cache/
 **/Backend/osm-hotels.json
 **/Backend/unterkuenfte.with-osm.json
+
+# Backup-Artefakte der Daten-Pipeline
+**/Backend/*.backup.json
