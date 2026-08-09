@@ -22,3 +22,8 @@ osm-push-tool/.env
 osm-push-tool/.venv/
 **/__pycache__/
 *.pyc
+
+# OSM-Hotel-Agent – generierte Artefakte & Cache (nicht die Quelle osm_hotels.py)
+**/Backend/.cache/
+**/Backend/osm-hotels.json
+**/Backend/unterkuenfte.with-osm.json

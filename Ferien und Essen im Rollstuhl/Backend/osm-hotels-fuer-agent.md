@@ -8,19 +8,46 @@ auftauchen, kann der wöchentliche `ferienhaus-agent` sie mit dieser Vorlage in
 Datenbasis: OpenStreetMap/Wheelmap, Lizenz **ODbL** → Attribution „© OpenStreetMap-
 Mitwirkende" ist Pflicht (in der App unter *Info › Datenquellen* bereits vorhanden).
 
-## 1. Overpass-Query (Deutschland; bbox bei Bedarf anpassen)
+## Fertiges Script: `osm_hotels.py`
+
+Statt die Query von Hand einzubauen, gibt es den lauffähigen Agenten
+[osm_hotels.py](osm_hotels.py) (nur Standardbibliothek):
+
+```bash
+python3 osm_hotels.py                       # DE + Nachbarn → osm-hotels.json
+python3 osm_hotels.py --laender DE          # nur ein Land
+python3 osm_hotels.py --merge               # + Vorschau unterkuenfte.with-osm.json
+python3 osm_hotels.py --merge --write       # unterkuenfte.json IN PLACE aktualisieren
+```
+
+Im Wochen-Agenten genügt danach `--merge --write`, dann wird `unterkuenfte.json`
+wie gewohnt mit dem Git-Push veröffentlicht.
+
+## 1. Overpass-Query — warum gekachelt
+
+Eine **landesweite** Abfrage in *einem* Request läuft bei Overpass ins
+**504-Timeout** (getestet: alle Server). Das Script zerlegt jedes Land deshalb in
+ein **Raster von ~1°-Kacheln** (`COUNTRY_BBOX` + `_tiles`) und fragt jede Kachel
+einzeln ab – klein, schnell, robust. Objekte an Kachelgrenzen werden per
+OSM-`type/id` dedupliziert. Pro Kachel:
 
 ```overpassql
-[out:json][timeout:180];
-area["ISO3166-1"="DE"][admin_level=2]->.de;
-(
-  nwr["tourism"~"hotel|guest_house|hostel|motel|resort"]["wheelchair"~"yes|limited"](area.de);
-);
+[out:json][timeout:60];
+(nwr["tourism"~"hotel|guest_house|hostel|motel|resort"]["wheelchair"~"yes|limited"](S,W,N,O););
 out center tags;
 ```
 
-Server: `https://overpass-api.de/api/interpreter` (POST, Body `data=<query>`).
-Für andere Länder die `area`-Zeile tauschen (z.B. `"AT"`, `"CH"`, `"DK"`).
+Server (POST, Body `data=<query>`): overpass-api.de, kumi.systems, private.coffee
+(der Reihe nach, erster Erfolg gewinnt).
+
+## 1a. Cache & Ausfallsicherheit
+
+Rohe Overpass-Elemente werden pro Land unter `Backend/.cache/overpass-<ISO>.json`
+zwischengespeichert (TTL 7 Tage, `--cache-ttl-hours`, `--no-cache`). Zweck ist vor
+allem **Robustheit**: Schlägt bei einem Lauf *jede* Kachel fehl, greift das Script
+auf den letzten guten Cache zurück, statt eine leere Liste zu liefern – so
+veröffentlicht der Agent nie eine kaputte `unterkuenfte.json`. Ein unvollständiger
+Lauf (einzelne Kachel-Fehler) überschreibt den Cache nicht.
 
 ## 2. Mapping auf das App-Schema (`Unterkunft`)
 
