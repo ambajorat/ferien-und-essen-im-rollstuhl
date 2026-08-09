@@ -3,12 +3,30 @@ import CoreLocation
 
 /// Art eines barrierefreien Ortes in der Nähe.
 enum BarriereArt: String, Codable, CaseIterable, Identifiable {
-    case toilette, parkplatz
+    case toilette, parkplatz, hotel
     var id: String { rawValue }
-    var label: String { self == .toilette ? "Toilette" : "Parkplatz" }
-    var mehrzahl: String { self == .toilette ? "Toiletten" : "Parkplätze" }
+    var label: String {
+        switch self {
+        case .toilette: "Toilette"
+        case .parkplatz: "Parkplatz"
+        case .hotel: "Hotel"
+        }
+    }
+    var mehrzahl: String {
+        switch self {
+        case .toilette: "Toiletten"
+        case .parkplatz: "Parkplätze"
+        case .hotel: "Hotels"
+        }
+    }
     /// SF Symbol für Marker & Liste.
-    var symbol: String { self == .toilette ? "toilet.fill" : "parkingsign" }
+    var symbol: String {
+        switch self {
+        case .toilette: "toilet.fill"
+        case .parkplatz: "parkingsign"
+        case .hotel: "bed.double.fill"
+        }
+    }
 }
 
 /// Rollstuhl-Eignung eines Ortes (aus dem OSM-`wheelchair`-Tag).
@@ -67,6 +85,21 @@ extension BarriereOrt {
     static let gastroAmenities: Set<String> =
         ["restaurant", "cafe", "fast_food", "bar", "biergarten", "pub", "ice_cream"]
 
+    /// Beherbergung, die wir als „Hotel"-Layer zeigen (`tourism`-Tag).
+    static let hotelTourism: Set<String> =
+        ["hotel", "guest_house", "hostel", "motel", "resort"]
+
+    /// Deutsche Bezeichnung des Beherbergungstyps.
+    private static func beherbergungLabel(_ tourism: String) -> String {
+        switch tourism {
+        case "guest_house": "Pension"
+        case "hostel": "Hostel"
+        case "motel": "Motel"
+        case "resort": "Resort"
+        default: "Hotel"
+        }
+    }
+
     /// Mapped ein Overpass-Element auf einen barrierefreien Ort.
     /// Liefert nil, wenn das Element weder eine erreichbare Toilette
     /// noch ein Behindertenparkplatz ist.
@@ -85,6 +118,9 @@ extension BarriereOrt {
         }
         if amenity == "parking" || amenity == "parking_space" {
             return parkplatz(id: id, lat: lat, lon: lon, tags: tags)
+        }
+        if let tourism = tags["tourism"], hotelTourism.contains(tourism) {
+            return hotel(id: id, lat: lat, lon: lon, tags: tags, tourism: tourism)
         }
         return nil
     }
@@ -177,6 +213,33 @@ extension BarriereOrt {
             id: id, art: .parkplatz,
             name: tags["name"]?.nilWennLeer ?? (parkhaus ? "Parkhaus" : "Behindertenparkplatz"),
             lat: lat, lon: lon, eignung: .barrierefrei,
+            kennzeichnungen: marken, details: details)
+    }
+
+    // MARK: Hotels
+
+    private static func hotel(id: String, lat: Double, lon: Double,
+                              tags: [String: String], tourism: String) -> BarriereOrt? {
+        // Nur rollstuhlgerechte Beherbergung zeigen (yes/limited).
+        let roll = tags["wheelchair"]
+        guard roll == "yes" || roll == "limited" else { return nil }
+
+        let typ = beherbergungLabel(tourism)
+        var marken = [Kennzeichnung(text: typ, stil: .neutral)]
+        // Sterne (z.B. stars=4 oder "4S") als eigene Marke.
+        if let sterne = tags["stars"]?.prefix(while: \.isNumber), let n = Int(sterne), n > 0 {
+            marken.append(Kennzeichnung(text: String(repeating: "★", count: min(n, 5)), stil: .gut))
+        }
+
+        var details: [String] = []
+        if let z = tags["rooms"], let n = Int(z), n > 0 { details.append("\(n) Zimmer") }
+        if let beschr = tags["wheelchair:description"]?.nilWennLeer
+            ?? tags["wheelchair:description:de"]?.nilWennLeer { details.append(beschr) }
+
+        return BarriereOrt(
+            id: id, art: .hotel,
+            name: tags["name"]?.nilWennLeer ?? typ,
+            lat: lat, lon: lon, eignung: eignung(aus: roll),
             kennzeichnungen: marken, details: details)
     }
 }

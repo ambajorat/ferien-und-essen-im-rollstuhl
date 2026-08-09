@@ -38,8 +38,13 @@ final class NaeheModel {
             }
     }
 
-    var anzahlToiletten: Int { orte.filter { $0.art == .toilette }.count }
-    var anzahlParkplaetze: Int { orte.filter { $0.art == .parkplatz }.count }
+    /// Kurze Zusammenfassung „3 Toiletten · 2 Parkplätze · 1 Hotel" (nur vorhandene Arten).
+    var zusammenfassung: String {
+        BarriereArt.allCases.compactMap { art in
+            let n = orte.filter { $0.art == art }.count
+            return n == 0 ? nil : "\(n) \(n == 1 ? art.label : art.mehrzahl)"
+        }.joined(separator: " · ")
+    }
 
     /// Suchradius: folgt dem Entfernungsfilter, sonst 2,5 km (1–5 km).
     private var suchRadius: Double {
@@ -130,9 +135,9 @@ struct NaeheView: View {
                 }
                 else if model.orte.isEmpty {
                     ContentUnavailableView(
-                        "Toilette & Parkplatz finden",
+                        "Barrierefreie Orte finden",
                         systemImage: "figure.roll",
-                        description: Text("Tippe auf „In meiner Nähe“ oben links oder gib eine Adresse ein."))
+                        description: Text("Toiletten, Behindertenparkplätze und Hotels in der Nähe.\nTippe auf „In meiner Nähe“ oben links oder gib eine Adresse ein."))
                 }
                 else if zeigtKarte { karte } else { liste }
             }
@@ -166,6 +171,7 @@ struct NaeheView: View {
             Text("Alle").tag(BarriereArt?.none)
             Label("Toiletten", systemImage: "toilet.fill").tag(BarriereArt?.some(.toilette))
             Label("Parkplätze", systemImage: "parkingsign").tag(BarriereArt?.some(.parkplatz))
+            Label("Hotels", systemImage: "bed.double.fill").tag(BarriereArt?.some(.hotel))
         }
         .pickerStyle(.segmented)
     }
@@ -173,7 +179,7 @@ struct NaeheView: View {
     private var liste: some View {
         List {
             if !model.orte.isEmpty {
-                Text("\(model.anzahlToiletten) Toiletten · \(model.anzahlParkplaetze) Parkplätze im Umkreis")
+                Text("\(model.zusammenfassung) im Umkreis")
                     .font(.footnote).foregroundStyle(.secondary)
                     .listRowSeparator(.hidden)
             }
@@ -301,7 +307,12 @@ private struct BarriereMarker: View {
             .accessibilityLabel("\(ort.art.label): \(ort.name), \(ort.eignung.label)")
     }
     private var farbe: Color {
-        ort.eignung == .eingeschraenkt ? .orange : (ort.art == .toilette ? .blue : .green)
+        if ort.eignung == .eingeschraenkt { return .orange }
+        switch ort.art {
+        case .toilette: return .blue
+        case .parkplatz: return .green
+        case .hotel: return .indigo
+        }
     }
 }
 
