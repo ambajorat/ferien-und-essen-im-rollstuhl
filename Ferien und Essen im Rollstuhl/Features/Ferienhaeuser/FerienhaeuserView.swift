@@ -295,11 +295,11 @@ struct UnterkunftZeile: View {
     let u: Unterkunft
     let standort: CLLocation?
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Theme.Abstand.m) {
             ScoreBadge(score: u.score)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                 Text(u.titel).font(.headline).lineLimit(2)
-                HStack(spacing: 8) {
+                HStack(spacing: Theme.Abstand.s) {
                     if let region = u.region, !region.isEmpty { Text(region) }
                     if let min = u.fahrzeitMinuten(von: standort) {
                         Label("\(min / 60):\(String(format: "%02d", min % 60)) h", systemImage: "car")
@@ -307,8 +307,9 @@ struct UnterkunftZeile: View {
                     if let p = u.personen { Label("\(p)", systemImage: "person.2") }
                     if u.hundErlaubt == true { Image(systemName: "pawprint") }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(.secondary)
             }
         }
+        .padding(.vertical, Theme.Abstand.xs + 2)
     }
 }

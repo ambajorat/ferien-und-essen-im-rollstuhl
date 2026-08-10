@@ -212,23 +212,24 @@ struct RestaurantsView: View {
             }
             ForEach(model.gefiltert(standort: location.standort)) { r in
             NavigationLink(value: r) {
-                HStack(spacing: 12) {
+                HStack(spacing: Theme.Abstand.m) {
                     ScoreBadge(score: r.score)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                         Text(r.name).font(.headline)
-                        HStack(spacing: 8) {
+                        HStack(spacing: Theme.Abstand.s) {
                             Text(r.quelle.label)
                             if let dist = r.entfernungText(von: location.standort) {
                                 Label(dist, systemImage: "location.fill")
                                     .foregroundStyle(Theme.akzent)
                             }
                         }
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(.secondary)
                     }
-                    Spacer()
+                    Spacer(minLength: Theme.Abstand.s)
                     Circle().fill(r.istGruen ? .green : .red).frame(width: 10)
                         .accessibilityLabel(r.istGruen ? "Toilette barrierefrei oder eingeschränkt" : "Toilette nicht erreichbar oder unbekannt")
                 }
+                .padding(.vertical, Theme.Abstand.xs + 2)
             }
             }
         }
