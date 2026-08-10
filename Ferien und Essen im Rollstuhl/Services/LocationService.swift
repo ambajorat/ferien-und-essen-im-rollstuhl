@@ -26,14 +26,32 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// Liefert nil, wenn der Zugriff verweigert wird oder fehlschlägt.
     private var warteAufFix: [CheckedContinuation<CLLocation?, Never>] = []
 
-    func aktuellePosition() async -> CLLocation? {
-        if let standort { return standort }
+    /// Aktuellen Standort holen – robust über kurze Live-Updates mit Timeout.
+    /// `erzwingeNeu`: auch bei vorhandenem Cache neu messen (für den „Standort“-Button,
+    /// damit er nicht nur den alten Fix wiederverwendet).
+    func aktuellePosition(erzwingeNeu: Bool = false) async -> CLLocation? {
         if status == .denied || status == .restricted { return nil }
-        anfordern()
-        return await withCheckedContinuation { warteAufFix.append($0) }
+        if !erzwingeNeu, let standort { return standort }
+        if status == .notDetermined { manager.requestWhenInUseAuthorization() }
+
+        // Kontinuierliche Updates sind zuverlässiger als der Einmal-Fix requestLocation()
+        // (der bei „kaltem“ GPS gern fehlschlägt – Ursache der „mal geht’s, mal nicht“-Klicks).
+        manager.startUpdatingLocation()
+        let fix = await withCheckedContinuation { (c: CheckedContinuation<CLLocation?, Never>) in
+            warteAufFix.append(c)
+            // Timeout auf dem Main-Thread (serialisiert mit den Delegate-Callbacks),
+            // damit der Button nie endlos hängt.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                guard let self else { return }
+                self.fixMelden(self.standort)
+            }
+        }
+        manager.stopUpdatingLocation()
+        return fix ?? standort
     }
 
     private func fixMelden(_ ort: CLLocation?) {
+        guard !warteAufFix.isEmpty else { return }   // nur ein einziges Mal auflösen
         let wartende = warteAufFix
         warteAufFix.removeAll()
         wartende.forEach { $0.resume(returning: ort) }
@@ -46,11 +64,12 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ m: CLLocationManager, didUpdateLocations locs: [CLLocation]) {
-        standort = locs.last
-        fixMelden(locs.last)
+        guard let neu = locs.last else { return }
+        standort = neu
+        fixMelden(neu)
     }
 
-    func locationManager(_ m: CLLocationManager, didFailWithError error: Error) {
-        fixMelden(nil)
-    }
+    // Ein einzelner Fehler beendet die Suche NICHT sofort – Live-Updates oder der
+    // Timeout entscheiden. Sonst würde ein kurzer GPS-Aussetzer den Button „scheitern“ lassen.
+    func locationManager(_ m: CLLocationManager, didFailWithError error: Error) { }
 }

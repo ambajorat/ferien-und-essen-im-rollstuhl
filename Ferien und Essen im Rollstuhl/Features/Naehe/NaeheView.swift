@@ -57,6 +57,11 @@ final class NaeheModel {
         await laden(um: standort.coordinate)
     }
 
+    /// Am zuletzt gesuchten Mittelpunkt neu laden (z. B. nach Umkreis-Änderung).
+    func neuLaden() async {
+        if let z = zentrum { await laden(um: z) }
+    }
+
     /// Manuelle Adresse → Geocoding → laden.
     func ladenFuerAdresse() async {
         let text = adresse.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -115,33 +120,26 @@ struct NaeheView: View {
     @State private var model = NaeheModel()
     @State private var zeigtKarte = false
     @State private var kartenRegion: MKCoordinateRegion?
+    @State private var suchtStandort = false
     @Environment(LocationService.self) private var location
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
-                HStack {
-                    TextField("Adresse oder Ort", text: $model.adresse)
-                        .textFieldStyle(.roundedBorder)
-                        .submitLabel(.search)
-                        .onSubmit { tastaturSchliessen(); Task { await model.ladenFuerAdresse() } }
-                    Button("Suchen") {
-                        tastaturSchliessen()
-                        Task { await model.ladenFuerAdresse() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-
+                sucheZeile
                 artFilter
-                if model.bezug(standort: location.standort) != nil {
-                    EntfernungFilter(maxMeter: $model.maxEntfernungMeter)
+                HStack(spacing: 8) {
+                    if model.bezug(standort: location.standort) != nil {
+                        umkreisMenu
+                    }
+                    Spacer(minLength: 0)
+                    Picker("Ansicht", selection: $zeigtKarte) {
+                        Label("Liste", systemImage: "list.bullet").tag(false)
+                        Label("Karte", systemImage: "map").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 240)
                 }
-
-                Picker("Ansicht", selection: $zeigtKarte) {
-                    Label("Liste", systemImage: "list.bullet").tag(false)
-                    Label("Karte", systemImage: "map").tag(true)
-                }
-                .pickerStyle(.segmented)
 
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }
                 else if let fehler = model.fehler, model.orte.isEmpty {
@@ -151,24 +149,15 @@ struct NaeheView: View {
                     ContentUnavailableView(
                         "Barrierefreie Orte finden",
                         systemImage: "figure.roll",
-                        description: Text("Toiletten, Behindertenparkplätze und Hotels in der Nähe.\nTippe auf „In meiner Nähe“ oben links oder gib eine Adresse ein."))
+                        description: Text("Toiletten, Behindertenparkplätze und Hotels in der Nähe.\nTippe auf 📍 in der Suchleiste oder gib eine Adresse ein."))
                 }
                 else if zeigtKarte { karte } else { liste }
             }
             .padding(.horizontal)
             .navigationTitle("In der Nähe")
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("In meiner Nähe", systemImage: "location") {
-                        Task {
-                            if let standort = await location.aktuellePosition() {
-                                await model.ladenFuerStandort(standort)
-                            } else {
-                                model.fehler = "Standort nicht verfügbar – bitte in den Einstellungen freigeben."
-                            }
-                        }
-                    }
-                }
+            .onChange(of: model.maxEntfernungMeter) {
+                // Umkreis geändert → neu laden (holt entsprechend mehr/weniger Orte).
+                if model.zentrum != nil { Task { await model.neuLaden() } }
             }
             .task {
                 // Beim ersten Erscheinen automatisch die Umgebung laden, wenn der
@@ -178,6 +167,83 @@ struct NaeheView: View {
                 }
             }
         }
+    }
+
+    /// Suchleiste mit integriertem Standort-Button (ersetzt den Kompass oben links).
+    private var sucheZeile: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Adresse oder Ort", text: $model.adresse)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .onSubmit { tastaturSchliessen(); Task { await model.ladenFuerAdresse() } }
+                if model.adresse.isEmpty {
+                    // Standort verwenden – im Feld, großes Tap-Ziel, mit Lade-Spinner.
+                    Button { standortSuchen() } label: {
+                        if suchtStandort {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "location.fill").foregroundStyle(Theme.akzent)
+                        }
+                    }
+                    .disabled(suchtStandort)
+                    .accessibilityLabel("Meinen Standort verwenden")
+                } else {
+                    Button { model.adresse = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .accessibilityLabel("Eingabe löschen")
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 9)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+
+            Button("Suchen") { tastaturSchliessen(); Task { await model.ladenFuerAdresse() } }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.adresse.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    /// „Meinen Standort" – robust: erzwingt einen frischen Fix, mit Spinner.
+    private func standortSuchen() {
+        tastaturSchliessen()
+        Task {
+            suchtStandort = true
+            defer { suchtStandort = false }
+            if let standort = await location.aktuellePosition(erzwingeNeu: true) {
+                await model.ladenFuerStandort(standort)
+            } else {
+                model.fehler = "Standort nicht verfügbar – bitte in den Einstellungen freigeben."
+            }
+        }
+    }
+
+    private var umkreisText: String {
+        switch model.maxEntfernungMeter {
+        case 0: "Umkreis"
+        case ..<1000: "≤ \(Int(model.maxEntfernungMeter)) m"
+        default: "≤ \(Int(model.maxEntfernungMeter / 1000)) km"
+        }
+    }
+
+    /// Umkreis als kompaktes Menü statt 5-Segment-Zeile.
+    private var umkreisMenu: some View {
+        Menu {
+            Picker("Umkreis", selection: $model.maxEntfernungMeter) {
+                Text("alle").tag(0.0)
+                Text("500 m").tag(500.0)
+                Text("1 km").tag(1000.0)
+                Text("2 km").tag(2000.0)
+                Text("5 km").tag(5000.0)
+            }
+        } label: {
+            Label(umkreisText, systemImage: "scope")
+                .font(.callout)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(.thinMaterial, in: Capsule())
+        }
+        .accessibilityLabel("Umkreis wählen")
     }
 
     private var artFilter: some View {
