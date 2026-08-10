@@ -128,9 +128,9 @@ struct NaeheView: View {
             VStack(spacing: 8) {
                 sucheZeile
                 artFilter
-                HStack(spacing: 8) {
+                HStack(spacing: Theme.Abstand.s) {
                     if model.bezug(standort: location.standort) != nil {
-                        umkreisMenu
+                        UmkreisChip(maxMeter: $model.maxEntfernungMeter)
                     }
                     Spacer(minLength: 0)
                     Picker("Ansicht", selection: $zeigtKarte) {
@@ -217,33 +217,6 @@ struct NaeheView: View {
                 model.fehler = "Standort nicht verfügbar – bitte in den Einstellungen freigeben."
             }
         }
-    }
-
-    private var umkreisText: String {
-        switch model.maxEntfernungMeter {
-        case 0: "Umkreis"
-        case ..<1000: "≤ \(Int(model.maxEntfernungMeter)) m"
-        default: "≤ \(Int(model.maxEntfernungMeter / 1000)) km"
-        }
-    }
-
-    /// Umkreis als kompaktes Menü statt 5-Segment-Zeile.
-    private var umkreisMenu: some View {
-        Menu {
-            Picker("Umkreis", selection: $model.maxEntfernungMeter) {
-                Text("alle").tag(0.0)
-                Text("500 m").tag(500.0)
-                Text("1 km").tag(1000.0)
-                Text("2 km").tag(2000.0)
-                Text("5 km").tag(5000.0)
-            }
-        } label: {
-            Label(umkreisText, systemImage: "scope")
-                .font(.callout)
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(.thinMaterial, in: Capsule())
-        }
-        .accessibilityLabel("Umkreis wählen")
     }
 
     private var artFilter: some View {

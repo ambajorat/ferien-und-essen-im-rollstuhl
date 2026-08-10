@@ -137,8 +137,8 @@ struct RestaurantsView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 8) {
-                HStack {
+            VStack(spacing: Theme.Abstand.s) {
+                HStack(spacing: Theme.Abstand.s) {
                     TextField("Deine Stadt", text: $model.stadt)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { tastaturSchliessen(); Task { await model.laden() } }
@@ -149,13 +149,16 @@ struct RestaurantsView: View {
                     .buttonStyle(.borderedProminent)
                 }
                 ScoreFilter(schwelle: $model.scoreSchwelle)
-                if location.standort != nil {
-                    EntfernungFilter(maxMeter: $model.maxEntfernungMeter)
-                }
-                if model.istHamburg {
-                    Toggle("OpenStreetMap/Wheelmap-Einträge ergänzen", isOn: $model.osmErgaenzen)
-                        .font(.callout)
-                        .onChange(of: model.osmErgaenzen) { Task { await model.laden() } }
+                if location.standort != nil || model.istHamburg {
+                    FlowLayout(spacing: Theme.Abstand.s) {
+                        if location.standort != nil {
+                            UmkreisChip(maxMeter: $model.maxEntfernungMeter)
+                        }
+                        if model.istHamburg {
+                            FilterToggleChip(symbol: "map", text: "Mehr Orte", an: $model.osmErgaenzen)
+                                .onChange(of: model.osmErgaenzen) { Task { await model.laden() } }
+                        }
+                    }
                 }
                 Picker("Ansicht", selection: $zeigtKarte) {
                     Label("Liste", systemImage: "list.bullet").tag(false)
