@@ -305,35 +305,34 @@ private struct BarriereOrtZeile: View {
     let entfernung: String?
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Theme.Abstand.m) {
             Image(systemName: ort.art.symbol)
                 .font(.title3)
                 .foregroundStyle(farbe)
-                .frame(width: 34, height: 34)
+                .frame(width: 36, height: 36)
                 .background(farbe.opacity(0.15), in: Circle())
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                 Text(ort.name).font(.headline)
-                HStack(spacing: 8) {
+                HStack(spacing: Theme.Abstand.s) {
                     Text(ort.eignung.label)
                     if let entfernung {
                         Label(entfernung, systemImage: "location.fill")
                             .foregroundStyle(Theme.akzent)
                     }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(.secondary)
                 if !ort.kennzeichnungen.isEmpty {
-                    HStack(spacing: 4) {
+                    HStack(spacing: Theme.Abstand.xs + 2) {
                         ForEach(ort.kennzeichnungen) { KennzeichnungChip(marke: $0) }
                     }
-                    .padding(.top, 1)
                 }
                 if !ort.details.isEmpty {
                     Text(ort.details.joined(separator: " · "))
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            Spacer()
+            Spacer(minLength: Theme.Abstand.s)
             Button {
                 AppleKarten.oeffnen(ort)
             } label: {
@@ -343,7 +342,7 @@ private struct BarriereOrtZeile: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Route zu \(ort.name)")
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Theme.Abstand.xs + 2)
     }
 
     private var farbe: Color {
@@ -360,8 +359,8 @@ private struct KennzeichnungChip: View {
     let marke: Kennzeichnung
     var body: some View {
         Text(marke.text)
-            .font(.caption2.weight(.medium))
-            .padding(.horizontal, 7).padding(.vertical, 2)
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, Theme.Abstand.s).padding(.vertical, 3)
             .background(farbe.opacity(0.18), in: Capsule())
             .foregroundStyle(farbe)
     }
