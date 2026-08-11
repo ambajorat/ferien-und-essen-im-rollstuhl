@@ -100,6 +100,7 @@ struct FerienhaeuserView: View {
         center: .init(latitude: 53.7, longitude: 10.0),
         span: .init(latitudeDelta: 4.5, longitudeDelta: 7.0))))
     @State private var kartenRegion: MKCoordinateRegion?
+    @State private var suchtStandort = false
     @Environment(LocationService.self) private var location
 
     var body: some View {
@@ -145,24 +146,37 @@ struct FerienhaeuserView: View {
 
     /// Zielort eingeben – Fahrzeiten & Sortierung beziehen sich dann darauf.
     private var ortEingabe: some View {
-        HStack {
-            TextField("Zielort (z. B. Ostsee, Hamburg)", text: $model.zielOrt)
-                .textFieldStyle(.roundedBorder)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .onSubmit { sucheOrt() }
-                .overlay(alignment: .trailing) {
-                    if model.zielKoordinate != nil {
-                        Button { model.zielortZuruecksetzen() } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain).padding(.trailing, 6)
-                        .accessibilityLabel("Zielort löschen")
+        HStack(spacing: Theme.Abstand.s) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Zielort (z. B. Ostsee, Hamburg)", text: $model.zielOrt)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .onSubmit { sucheOrt() }
+                if !model.zielOrt.isEmpty {
+                    Button { model.zielortZuruecksetzen() } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
+                    .accessibilityLabel("Zielort löschen")
+                } else {
+                    // Kompass „mein Standort" direkt im Feld (Fahrzeiten ab GPS).
+                    Button { standortNutzen() } label: {
+                        if suchtStandort {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "location.fill").foregroundStyle(Theme.akzent)
+                        }
+                    }
+                    .disabled(suchtStandort)
+                    .accessibilityLabel("Meinen Standort verwenden")
                 }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 9)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+
             Button("Suchen") { sucheOrt() }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.suchtOrt)
+                .disabled(model.zielOrt.trimmingCharacters(in: .whitespaces).isEmpty || model.suchtOrt)
         }
     }
 
@@ -173,6 +187,21 @@ struct FerienhaeuserView: View {
             if let z = model.zielKoordinate {
                 kamera = .region(.init(center: z.coordinate,
                                        span: .init(latitudeDelta: 1.2, longitudeDelta: 1.2)))
+            }
+        }
+    }
+
+    /// „Mein Standort" – Zielort zurücksetzen und einen frischen GPS-Fix holen,
+    /// damit die Fahrzeiten ab dem aktuellen Standort berechnet werden.
+    private func standortNutzen() {
+        tastaturSchliessen()
+        Task {
+            suchtStandort = true
+            defer { suchtStandort = false }
+            model.zielortZuruecksetzen()
+            if let s = await location.aktuellePosition(erzwingeNeu: true) {
+                kamera = .region(.init(center: s.coordinate,
+                                       span: .init(latitudeDelta: 0.6, longitudeDelta: 0.6)))
             }
         }
     }
