@@ -160,11 +160,17 @@ enum OverpassService {
             .appendingPathComponent(name)
     }
 
-    private static func ausCache(_ key: String) -> [Restaurant]? {
+    /// Letzter bekannter Stand für eine Stadt-BBox (auch abgelaufen), sofort & ohne Netz.
+    /// Für „stale-while-revalidate": erst anzeigen, dann im Hintergrund aktualisieren.
+    static func restaurantsCacheStand(bbox: (s: Double, w: Double, n: Double, o: Double)) -> [Restaurant]? {
+        ausCache(cacheKey(bbox), ignoriereAlter: true)
+    }
+
+    private static func ausCache(_ key: String, ignoriereAlter: Bool = false) -> [Restaurant]? {
         let url = cacheDatei(key)
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
               let datum = attrs[.modificationDate] as? Date,
-              Date().timeIntervalSince(datum) < cacheGueltigkeit,
+              ignoriereAlter || Date().timeIntervalSince(datum) < cacheGueltigkeit,
               let data = try? Data(contentsOf: url),
               let liste = try? JSONDecoder().decode([Restaurant].self, from: data)
         else { return nil }

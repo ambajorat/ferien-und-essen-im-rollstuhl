@@ -103,6 +103,13 @@ final class RestaurantsModel {
                     // Die langsame OSM-Live-Abfrage läuft danach und ergänzt.
                     laedt = false
                     ergaenzeOSM = true
+                    // Letzten OSM-Stand sofort mit einmischen → volle Liste ohne Warten,
+                    // die Live-Abfrage aktualisiert danach.
+                    if let cache = OverpassService.restaurantsCacheStand(bbox: Self.hamburgBBox) {
+                        restaurants = kuratiert + cache.filter { k in
+                            !kuratiert.contains { $0.istWahrscheinlichDasselbe(wie: k) }
+                        }
+                    }
                     let osm = (try? await OverpassService.restaurants(
                         bbox: Self.hamburgBBox, stadt: "Hamburg")) ?? []
                     guard aktuell() else { return }
@@ -122,7 +129,14 @@ final class RestaurantsModel {
                     return
                 }
                 guard aktuell() else { return }
-                let gefunden = try await OverpassService.restaurants(bbox: (s, w, n, o), stadt: stadt)
+                let box = (s: s, w: w, n: n, o: o)
+                // Letzten bekannten Stand für diese Stadt sofort zeigen (kein leeres
+                // Warten), dann im Hintergrund aktualisieren.
+                if let cache = OverpassService.restaurantsCacheStand(bbox: box) {
+                    restaurants = cache
+                    laedt = false
+                }
+                let gefunden = try await OverpassService.restaurants(bbox: box, stadt: stadt)
                 guard aktuell() else { return }
                 restaurants = gefunden
                 kamera = .region(.init(center: .init(latitude: (s+n)/2, longitude: (w+o)/2),
