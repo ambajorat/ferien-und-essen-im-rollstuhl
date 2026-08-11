@@ -156,15 +156,33 @@ struct RestaurantsView: View {
     @State private var zeigtVorschlag = false
     @State private var zeigtScoreInfo = false
     @State private var kartenRegion: MKCoordinateRegion?
+    @State private var suchtStandort = false
     @Environment(LocationService.self) private var location
 
     var body: some View {
         NavigationStack {
             VStack(spacing: Theme.Abstand.s) {
                 HStack(spacing: Theme.Abstand.s) {
-                    TextField("Deine Stadt", text: $model.stadt)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit { tastaturSchliessen(); Task { await model.laden() } }
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("Deine Stadt", text: $model.stadt)
+                            .submitLabel(.search)
+                            .autocorrectionDisabled()
+                            .onSubmit { tastaturSchliessen(); Task { await model.laden() } }
+                        // Kompass „In meiner Nähe" direkt im Feld (Stadt aus Standort).
+                        Button { standortSuchen() } label: {
+                            if suchtStandort {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "location.fill").foregroundStyle(Theme.akzent)
+                            }
+                        }
+                        .disabled(suchtStandort)
+                        .accessibilityLabel("Stadt aus meinem Standort")
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 9)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+
                     Button("Anzeigen") {
                         tastaturSchliessen()
                         Task { await model.laden() }
@@ -209,17 +227,6 @@ struct RestaurantsView: View {
                 ToolbarItem {
                     Button("Bewertung erklärt", systemImage: "info.circle") { zeigtScoreInfo = true }
                 }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("In meiner Nähe", systemImage: "location") {
-                        Task {
-                            if let standort = await location.aktuellePosition() {
-                                await model.ladenFuerStandort(standort)
-                            } else {
-                                model.fehler = "Standort nicht verfügbar – bitte in den Einstellungen freigeben."
-                            }
-                        }
-                    }
-                }
             }
             .task {
                 // Nur beim ersten Erscheinen laden – nicht bei jeder Rückkehr
@@ -228,6 +235,20 @@ struct RestaurantsView: View {
             }
             .sheet(isPresented: $zeigtVorschlag) { VorschlagSheet() }
             .sheet(isPresented: $zeigtScoreInfo) { ScoreInfoSheet() }
+        }
+    }
+
+    /// „In meiner Nähe" – Stadt aus dem aktuellen Standort, robust (frischer Fix, Spinner).
+    private func standortSuchen() {
+        tastaturSchliessen()
+        Task {
+            suchtStandort = true
+            defer { suchtStandort = false }
+            if let standort = await location.aktuellePosition(erzwingeNeu: true) {
+                await model.ladenFuerStandort(standort)
+            } else {
+                model.fehler = "Standort nicht verfügbar – bitte in den Einstellungen freigeben."
+            }
         }
     }
 
