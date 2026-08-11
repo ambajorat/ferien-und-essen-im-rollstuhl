@@ -117,7 +117,7 @@ struct FerienhaeuserView: View {
 
                 if !model.alle.isEmpty {
                     BestandSucheFeld(text: $model.suchtext,
-                                     prompt: "Im Bestand suchen (Titel, Region)")
+                                     prompt: "In den Ergebnissen suchen")
                 }
 
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }

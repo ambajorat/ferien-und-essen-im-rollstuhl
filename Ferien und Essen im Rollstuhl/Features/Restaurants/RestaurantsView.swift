@@ -191,7 +191,7 @@ struct RestaurantsView: View {
 
                 if !model.restaurants.isEmpty {
                     BestandSucheFeld(text: $model.suchtext,
-                                     prompt: "Im Bestand suchen (Name, Stadtteil, Adresse)")
+                                     prompt: "In den Ergebnissen suchen")
                 }
 
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }

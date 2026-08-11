@@ -151,7 +151,7 @@ struct NaeheView: View {
 
                 if !model.orte.isEmpty {
                     BestandSucheFeld(text: $model.suchtext,
-                                     prompt: "In diesen Orten suchen (Name)")
+                                     prompt: "In den Ergebnissen suchen")
                 }
 
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }
