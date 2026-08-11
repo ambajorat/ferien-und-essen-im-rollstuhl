@@ -20,27 +20,36 @@ final class RestaurantsModel {
     /// Filtert nach Punkten, Quelle, Volltext und Entfernung; sortiert nach Nähe
     /// (falls Standort vorhanden), sonst nach Punkten.
     func gefiltert(standort: CLLocation?) -> [Restaurant] {
-        restaurants
-            .filter { scoreSchwelle == 0 || ($0.score ?? 0) >= Double(scoreSchwelle) }
-            .filter { quellenFilter == nil || $0.quelle == quellenFilter }
-            .filter { r in
-                suchtext.isEmpty
-                || r.name.localizedCaseInsensitiveContains(suchtext)
-                || (r.district ?? "").localizedCaseInsensitiveContains(suchtext)
-                || (r.adresse ?? "").localizedCaseInsensitiveContains(suchtext)
-                || (r.notiz ?? "").localizedCaseInsensitiveContains(suchtext)
-            }
-            .filter { r in
-                guard maxEntfernungMeter > 0, let s = standort else { return true }
-                return (r.entfernungMeter(von: s) ?? .greatestFiniteMagnitude) <= maxEntfernungMeter
-            }
-            .sorted { a, b in
+        // Mit Standort nach Nähe sortieren, sonst nach Punkten.
+        func sortiere(_ liste: [Restaurant]) -> [Restaurant] {
+            liste.sorted { a, b in
                 if let s = standort {
                     return (a.entfernungMeter(von: s) ?? .greatestFiniteMagnitude)
                          < (b.entfernungMeter(von: s) ?? .greatestFiniteMagnitude)
                 }
                 return (a.score ?? 0) > (b.score ?? 0)
             }
+        }
+
+        let q = suchtext.trimmingCharacters(in: .whitespaces)
+        // Suche geht über den ganzen geladenen Bestand – Punkte- und Entfernungs-
+        // Filter werden dann ignoriert, damit man einen Eintrag immer findet.
+        if !q.isEmpty {
+            return sortiere(restaurants.filter { r in
+                r.name.localizedCaseInsensitiveContains(q)
+                || (r.district ?? "").localizedCaseInsensitiveContains(q)
+                || (r.adresse ?? "").localizedCaseInsensitiveContains(q)
+                || (r.notiz ?? "").localizedCaseInsensitiveContains(q)
+            })
+        }
+
+        return sortiere(restaurants
+            .filter { scoreSchwelle == 0 || ($0.score ?? 0) >= Double(scoreSchwelle) }
+            .filter { quellenFilter == nil || $0.quelle == quellenFilter }
+            .filter { r in
+                guard maxEntfernungMeter > 0, let s = standort else { return true }
+                return (r.entfernungMeter(von: s) ?? .greatestFiniteMagnitude) <= maxEntfernungMeter
+            })
     }
 
     /// OSM-Einträge in Hamburg zusätzlich zur Kern-Liste laden (wie der Schalter auf der Website).
@@ -173,7 +182,7 @@ struct RestaurantsView: View {
                 else if zeigtKarte { karte } else { liste }
             }
             .padding(.horizontal)
-            .searchable(text: $model.suchtext, prompt: "In Ergebnissen suchen (Name, Stadtteil, Adresse)")
+            .searchable(text: $model.suchtext, prompt: "Im Bestand suchen (Name, Stadtteil, Adresse)")
             .navigationTitle("Essen im Rollstuhl")
             .toolbar {
                 ToolbarItem {

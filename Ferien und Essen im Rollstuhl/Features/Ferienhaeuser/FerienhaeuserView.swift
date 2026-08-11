@@ -45,7 +45,30 @@ final class FerienhaeuserModel {
 
     func gefiltert(standort: CLLocation?) -> [Unterkunft] {
         let bezugspunkt = bezug(standort: standort)
-        return alle.filter { u in
+        // Mit Bezugspunkt nach Nähe (Fahrzeit) sortieren, sonst nach Punkten.
+        func sortiere(_ liste: [Unterkunft]) -> [Unterkunft] {
+            liste.sorted { a, b in
+                if let bezugspunkt {
+                    return (a.fahrzeitMinuten(von: bezugspunkt) ?? .max)
+                         < (b.fahrzeitMinuten(von: bezugspunkt) ?? .max)
+                }
+                return (a.score ?? 0) > (b.score ?? 0)
+            }
+        }
+
+        let q = suchtext.trimmingCharacters(in: .whitespaces)
+        // Suche geht über den ganzen Bestand – die übrigen Filter (Geeignet, Punkte,
+        // Typ, Personen, Fahrzeit …) werden dann ignoriert, damit man immer findet.
+        if !q.isEmpty {
+            return sortiere(alle.filter { u in
+                u.titel.localizedCaseInsensitiveContains(q)
+                || (u.region ?? "").localizedCaseInsensitiveContains(q)
+                || (u.begruendung ?? "").localizedCaseInsensitiveContains(q)
+                || (u.highlights ?? "").localizedCaseInsensitiveContains(q)
+            })
+        }
+
+        return sortiere(alle.filter { u in
             (!nurGeeignet || u.geeignet == true)
             && (scoreSchwelle == 0 || (u.score ?? 0) >= scoreSchwelle)
             && (typ == nil || u.typ == typ)
@@ -53,22 +76,9 @@ final class FerienhaeuserModel {
             // verschwinden ~84 % der Einträge, sobald man einen Wert wählt.
             && (minPersonen == 0 || (u.personen.map { $0 >= minPersonen } ?? true))
             && (!nurHaustier || u.hundErlaubt == true)
-            && (suchtext.isEmpty
-                || u.titel.localizedCaseInsensitiveContains(suchtext)
-                || (u.region ?? "").localizedCaseInsensitiveContains(suchtext)
-                || (u.begruendung ?? "").localizedCaseInsensitiveContains(suchtext)
-                || (u.highlights ?? "").localizedCaseInsensitiveContains(suchtext))
             && (maxFahrzeitMinuten == 0
                 || (u.fahrzeitMinuten(von: bezugspunkt) ?? .max) <= maxFahrzeitMinuten)
-        }
-        .sorted { a, b in
-            // Mit Bezugspunkt nach Nähe (Fahrzeit) sortieren, sonst nach Punkten.
-            if let bezugspunkt {
-                return (a.fahrzeitMinuten(von: bezugspunkt) ?? .max)
-                     < (b.fahrzeitMinuten(von: bezugspunkt) ?? .max)
-            }
-            return (a.score ?? 0) > (b.score ?? 0)
-        }
+        })
     }
 
     func laden() async {
@@ -112,7 +122,7 @@ struct FerienhaeuserView: View {
                 else if zeigtKarte { karte } else { liste }
             }
             .padding(.horizontal)
-            .searchable(text: $model.suchtext, prompt: "In Ergebnissen suchen (Titel, Region)")
+            .searchable(text: $model.suchtext, prompt: "Im Bestand suchen (Titel, Region)")
             .navigationTitle("Ferien im Rollstuhl")
             .toolbar {
                 ToolbarItem {
