@@ -115,6 +115,11 @@ struct FerienhaeuserView: View {
                 }
                 .pickerStyle(.segmented)
 
+                if !model.alle.isEmpty {
+                    BestandSucheFeld(text: $model.suchtext,
+                                     prompt: "Im Bestand suchen (Titel, Region)")
+                }
+
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }
                 else if let fehler = model.fehler {
                     ContentUnavailableView(fehler, systemImage: "exclamationmark.triangle")
@@ -122,7 +127,6 @@ struct FerienhaeuserView: View {
                 else if zeigtKarte { karte } else { liste }
             }
             .padding(.horizontal)
-            .searchable(text: $model.suchtext, prompt: "Im Bestand suchen (Titel, Region)")
             .navigationTitle("Ferien im Rollstuhl")
             .toolbar {
                 ToolbarItem {

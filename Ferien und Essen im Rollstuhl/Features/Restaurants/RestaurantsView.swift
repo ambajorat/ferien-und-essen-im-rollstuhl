@@ -189,6 +189,11 @@ struct RestaurantsView: View {
                 }
                 .pickerStyle(.segmented)
 
+                if !model.restaurants.isEmpty {
+                    BestandSucheFeld(text: $model.suchtext,
+                                     prompt: "Im Bestand suchen (Name, Stadtteil, Adresse)")
+                }
+
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }
                 else if let fehler = model.fehler {
                     ContentUnavailableView(fehler, systemImage: "exclamationmark.triangle")
@@ -196,7 +201,6 @@ struct RestaurantsView: View {
                 else if zeigtKarte { karte } else { liste }
             }
             .padding(.horizontal)
-            .searchable(text: $model.suchtext, prompt: "Im Bestand suchen (Name, Stadtteil, Adresse)")
             .navigationTitle("Essen im Rollstuhl")
             .toolbar {
                 ToolbarItem {
