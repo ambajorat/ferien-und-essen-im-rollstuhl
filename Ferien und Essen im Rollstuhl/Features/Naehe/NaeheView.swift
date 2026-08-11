@@ -10,6 +10,7 @@ final class NaeheModel {
     var fehler: String?
     var artFilter: BarriereArt?          // nil = alle
     var maxEntfernungMeter: Double = 0   // 0 = aus
+    var suchtext = ""                    // Suche über die geladenen Orte
     /// Mittelpunkt der letzten Suche (Standort oder geocodierte Adresse).
     var zentrum: CLLocationCoordinate2D?
     var kamera: MapCameraPosition = .region(.init(
@@ -26,8 +27,15 @@ final class NaeheModel {
     /// Filtert nach Art und Entfernung; sortiert nach Nähe zum Bezugspunkt.
     func gefiltert(standort: CLLocation?) -> [BarriereOrt] {
         let bezugspunkt = bezug(standort: standort)
+        let q = suchtext.trimmingCharacters(in: .whitespaces)
         return orte
             .filter { artFilter == nil || $0.art == artFilter }
+            .filter { o in
+                q.isEmpty
+                || o.name.localizedCaseInsensitiveContains(q)
+                || o.details.contains { $0.localizedCaseInsensitiveContains(q) }
+                || o.kennzeichnungen.contains { $0.text.localizedCaseInsensitiveContains(q) }
+            }
             .filter { o in
                 guard maxEntfernungMeter > 0, let b = bezugspunkt else { return true }
                 return (o.entfernungMeter(von: b) ?? .greatestFiniteMagnitude) <= maxEntfernungMeter
@@ -139,6 +147,11 @@ struct NaeheView: View {
                     }
                     .pickerStyle(.segmented)
                     .frame(maxWidth: 240)
+                }
+
+                if !model.orte.isEmpty {
+                    BestandSucheFeld(text: $model.suchtext,
+                                     prompt: "In diesen Orten suchen (Name)")
                 }
 
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }
