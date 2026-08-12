@@ -101,7 +101,19 @@ final class NaeheModel {
         kamera = .region(.init(center: zentrum,
                                span: .init(latitudeDelta: 0.05, longitudeDelta: 0.05)))
 
-        // Stale-while-revalidate: letzten bekannten Stand sofort zeigen (kein Spinner),
+        // Schnellweg: vorgebackener Feed (einmal geladen, lokal gefiltert) – schnell &
+        // zuverlässig, unabhängig von Overpass. Nur wenn er (noch) fehlt oder im Umkreis
+        // nichts liefert, geht es unten über Live-Overpass weiter.
+        laedt = orte.isEmpty
+        if let ausFeed = await OrteFeed.shared.imUmkreis(um: zentrum, radiusMeter: suchRadius),
+           !ausFeed.isEmpty {
+            guard aktuell() else { return }
+            orte = ausFeed
+            laedt = false
+            return
+        }
+
+        // Fallback – Stale-while-revalidate: letzten bekannten Stand sofort zeigen,
         // dann im Hintergrund aktualisieren. Spinner nur, wenn wir gar nichts haben.
         if let cache = OverpassService.poiCacheStand(um: zentrum, radiusMeter: suchRadius) {
             orte = cache

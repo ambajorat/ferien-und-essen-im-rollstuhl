@@ -8,6 +8,9 @@ enum AppConfig {
     nonisolated static let hamburgJSON = URL(string: "https://restaurants.ploetzlich-querschnitt.de/hamburg.json")!
     /// Voraussetzung: Agent exportiert unterkuenfte.json (siehe Backend/export_unterkuenfte.py).
     nonisolated static let unterkuenfteJSON = URL(string: "https://ferienhaeuser.ploetzlich-querschnitt.de/unterkuenfte.json")!
+    /// „In der Nähe"-POIs (Toiletten/Parkplätze/Hotels), wöchentlich vorgebacken
+    /// (Backend/poi_export.py). App lädt einmal + filtert Umkreis lokal; Overpass nur Fallback.
+    nonisolated static let orteJSON = URL(string: "https://ferienhaeuser.ploetzlich-querschnitt.de/barrierefreie-orte.json")!
 
     // MARK: Supabase – Restaurants
     nonisolated static let restaurantsSupabaseURL = URL(string: "https://kkbkwsqbvjlhigperygi.supabase.co")!
