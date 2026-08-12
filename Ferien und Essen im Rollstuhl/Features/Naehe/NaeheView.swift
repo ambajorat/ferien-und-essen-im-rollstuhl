@@ -17,11 +17,15 @@ final class NaeheModel {
         center: .init(latitude: 53.55, longitude: 9.99),
         span: .init(latitudeDelta: 0.05, longitudeDelta: 0.05)))
 
-    /// Bezugspunkt für Entfernung/Sortierung: echter Standort, sonst Suchmittelpunkt.
+    /// Bezugspunkt für Entfernung/Sortierung.
+    /// Ist eine Adresse eingegeben, zählt der **gesuchte Ort** (Entfernungen ab Adresse);
+    /// sonst der aktuelle GPS-Standort. Jeweils mit sinnvollem Fallback.
     func bezug(standort: CLLocation?) -> CLLocation? {
-        if let standort { return standort }
-        guard let z = zentrum else { return nil }
-        return CLLocation(latitude: z.latitude, longitude: z.longitude)
+        let zentrumLoc = zentrum.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
+        if !adresse.trimmingCharacters(in: .whitespaces).isEmpty {
+            return zentrumLoc ?? standort
+        }
+        return standort ?? zentrumLoc
     }
 
     /// Filtert nach Art und Entfernung; sortiert nach Nähe zum Bezugspunkt.
