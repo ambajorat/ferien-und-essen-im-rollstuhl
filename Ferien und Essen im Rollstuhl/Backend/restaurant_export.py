@@ -152,21 +152,23 @@ def _restaurant(el):
     # Score exakt wie Restaurant.aus: WC-Punkte + Zugangs-Punkte; nil nur wenn beides unbekannt.
     score = None if (wc == "unbekannt" and zugang == "unbekannt") else WC_PUNKTE[wc] + ZG_PUNKTE[zugang]
     adresse = " ".join(p for p in (tags.get("addr:street"), tags.get("addr:housenumber")) if p) or None
-    return {
+    # Kompakt: optionale nil-Felder (district/platz/notiz …) weglassen – Swift
+    # dekodiert fehlende Optionals als nil. Pflichtfelder (z. B. stadt) bleiben immer.
+    r = {
         "id": f"osm-{el['type']}-{el['id']}",
         "name": name,
         "stadt": tags.get("addr:city") or "",
-        "district": None,
         "lat": lat,
         "lon": lon,
         "quelle": "osm",
         "wc": wc,
         "zugang": zugang,
-        "platz": None,
-        "score": score,
-        "notiz": None,
-        "adresse": adresse,
     }
+    if score is not None:
+        r["score"] = score
+    if adresse:
+        r["adresse"] = adresse
+    return r
 
 
 def main():
