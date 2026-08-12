@@ -16,10 +16,14 @@ struct OverpassElement: Codable {
 /// Optimiert: Ergebnis-Cache (12 h), gleichzeitige Server-Abfrage (schnellster
 /// gewinnt) und ein hartes Gesamt-Zeitlimit, damit die Suche nie hängt.
 enum OverpassService {
+    /// Mehrere Server gleichzeitig anfragen, schnellster gewinnt – je mehr, desto
+    /// robuster bei einzelnen überlasteten Instanzen.
     static let server = [
         "https://overpass.kumi.systems/api/interpreter",
         "https://overpass-api.de/api/interpreter",
         "https://overpass.private.coffee/api/interpreter",
+        "https://overpass.osm.ch/api/interpreter",
+        "https://overpass.openstreetmap.fr/api/interpreter",
     ]
 
     /// Maximale Wartezeit für die gesamte Abfrage (über alle Server).
