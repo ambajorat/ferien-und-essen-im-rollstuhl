@@ -120,18 +120,19 @@ final class RestaurantsModel {
                     restaurants = kuratiert + neu
                 }
             } else {
-                guard let ort = try await NominatimService.shared.suche(stadt: stadt),
-                      ort.boundingbox.count == 4,
-                      let s = Double(ort.boundingbox[0]), let n = Double(ort.boundingbox[1]),
-                      let w = Double(ort.boundingbox[2]), let o = Double(ort.boundingbox[3])
-                else {
-                    if restaurants.isEmpty { fehler = "Ort nicht gefunden." }
+                // Eingabe kann eine Stadt ODER eine Adresse sein → robust geocodieren
+                // (Apple zuerst) und einen Umkreis darum laden. Schneller als die
+                // ganze Stadt und erlaubt konkrete Adressen.
+                guard let p = await Geocoder.koordinate(fuer: stadt) else {
+                    if restaurants.isEmpty { fehler = "Ort oder Adresse nicht gefunden." }
                     return
                 }
                 guard aktuell() else { return }
-                let box = (s: s, w: w, n: n, o: o)
-                // Letzten bekannten Stand für diese Stadt sofort zeigen (kein leeres
-                // Warten), dann im Hintergrund aktualisieren.
+                // ~6 km Halbkante; Längengrad wegen der Breite (~51°N) weiter fassen.
+                let dLat = 0.055, dLon = 0.085
+                let box = (s: p.latitude - dLat, w: p.longitude - dLon,
+                           n: p.latitude + dLat, o: p.longitude + dLon)
+                // Letzten bekannten Stand sofort zeigen, dann im Hintergrund aktualisieren.
                 if let cache = OverpassService.restaurantsCacheStand(bbox: box) {
                     restaurants = cache
                     laedt = false
@@ -139,8 +140,8 @@ final class RestaurantsModel {
                 let gefunden = try await OverpassService.restaurants(bbox: box, stadt: stadt)
                 guard aktuell() else { return }
                 restaurants = gefunden
-                kamera = .region(.init(center: .init(latitude: (s+n)/2, longitude: (w+o)/2),
-                                       span: .init(latitudeDelta: (n-s)*1.2, longitudeDelta: (o-w)*1.2)))
+                kamera = .region(.init(center: p,
+                                       span: .init(latitudeDelta: dLat * 2.4, longitudeDelta: dLon * 2.4)))
             }
         } catch {
             guard aktuell() else { return }
@@ -165,7 +166,7 @@ struct RestaurantsView: View {
                 HStack(spacing: Theme.Abstand.s) {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField("Deine Stadt", text: $model.stadt)
+                        TextField("Stadt oder Adresse", text: $model.stadt)
                             .submitLabel(.search)
                             .autocorrectionDisabled()
                             .onSubmit { stadtLaden() }
