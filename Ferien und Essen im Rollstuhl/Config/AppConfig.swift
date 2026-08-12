@@ -11,6 +11,10 @@ enum AppConfig {
     /// „In der Nähe"-POIs (Toiletten/Parkplätze/Hotels), wöchentlich vorgebacken
     /// (Backend/poi_export.py). App lädt einmal + filtert Umkreis lokal; Overpass nur Fallback.
     nonisolated static let orteJSON = URL(string: "https://ferienhaeuser.ploetzlich-querschnitt.de/barrierefreie-orte.json")!
+    /// „Essen"-Restaurants (bundesweit, barrierefrei getaggt), wöchentlich vorgebacken
+    /// (Backend/restaurant_export.py). App lädt einmal + filtert Umkreis lokal; Overpass
+    /// nur Fallback bzw. für „auch ungeprüfte" (ungetaggte Orte fehlen im Feed).
+    nonisolated static let restaurantsJSON = URL(string: "https://restaurants.ploetzlich-querschnitt.de/barrierefreie-restaurants.json")!
 
     // MARK: Supabase – Restaurants
     nonisolated static let restaurantsSupabaseURL = URL(string: "https://kkbkwsqbvjlhigperygi.supabase.co")!

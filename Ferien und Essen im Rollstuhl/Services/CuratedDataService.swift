@@ -16,6 +16,11 @@ enum CuratedDataService {
         try await lade(AppConfig.orteJSON, cacheName: "barrierefreie-orte.json")
     }
 
+    /// Vorgebackene „Essen"-Restaurants (bundesweit, barrierefrei getaggt).
+    static func barrierefreieRestaurants() async throws -> [Restaurant] {
+        try await lade(AppConfig.restaurantsJSON, cacheName: "barrierefreie-restaurants.json")
+    }
+
     private static func lade<T: Decodable>(_ url: URL, cacheName: String) async throws -> T {
         let cacheURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(cacheName)

@@ -102,18 +102,20 @@ final class RestaurantsModel {
                 restaurants = kuratiert
                 if osmErgaenzen {
                     // Kuratierte Liste ist da → sofort anzeigen, Spinner weg.
-                    // Die langsame OSM-Live-Abfrage läuft danach und ergänzt.
                     laedt = false
                     ergaenzeOSM = true
-                    // Letzten OSM-Stand sofort mit einmischen → volle Liste ohne Warten,
-                    // die Live-Abfrage aktualisiert danach.
-                    if let cache = OverpassService.restaurantsCacheStand(bbox: Self.hamburgBBox, nurBarrierefrei: !zeigeUngepruefte) {
-                        restaurants = kuratiert + cache.filter { k in
-                            !kuratiert.contains { $0.istWahrscheinlichDasselbe(wie: k) }
+                    // Vorgebackenen Feed auf Hamburg zuschneiden → sofort, ohne Overpass.
+                    var osm = await RestaurantFeed.shared.imBBox(Self.hamburgBBox) ?? []
+                    if osm.isEmpty || zeigeUngepruefte {
+                        // Feed leer oder „auch ungeprüfte" → Live-Overpass (letzten Stand sofort zeigen).
+                        if let cache = OverpassService.restaurantsCacheStand(bbox: Self.hamburgBBox, nurBarrierefrei: !zeigeUngepruefte) {
+                            restaurants = kuratiert + cache.filter { k in
+                                !kuratiert.contains { $0.istWahrscheinlichDasselbe(wie: k) }
+                            }
                         }
+                        osm = (try? await OverpassService.restaurants(
+                            bbox: Self.hamburgBBox, stadt: "Hamburg", nurBarrierefrei: !zeigeUngepruefte)) ?? []
                     }
-                    let osm = (try? await OverpassService.restaurants(
-                        bbox: Self.hamburgBBox, stadt: "Hamburg", nurBarrierefrei: !zeigeUngepruefte)) ?? []
                     guard aktuell() else { return }
                     // Dubletten (nah beieinander + ähnlicher Name) fliegen raus.
                     let neu = osm.filter { kandidat in
@@ -134,7 +136,18 @@ final class RestaurantsModel {
                 let dLat = 0.055, dLon = 0.085
                 let box = (s: p.latitude - dLat, w: p.longitude - dLon,
                            n: p.latitude + dLat, o: p.longitude + dLon)
-                // Letzten bekannten Stand sofort zeigen, dann im Hintergrund aktualisieren.
+                kamera = .region(.init(center: p,
+                                       span: .init(latitudeDelta: dLat * 2.4, longitudeDelta: dLon * 2.4)))
+                // Vorgebackener Feed (bundesweit, barrierefrei) → sofort & zuverlässig, ohne
+                // Overpass. Genügt für den Standardfall; „auch ungeprüfte" braucht Overpass
+                // (ungetaggte Orte fehlen im Feed).
+                if let feed = await RestaurantFeed.shared.imBBox(box), !feed.isEmpty {
+                    guard aktuell() else { return }
+                    restaurants = feed
+                    laedt = false
+                    if !zeigeUngepruefte { return }
+                }
+                // Feed leer ODER „auch ungeprüfte" aktiv → Live-Overpass, letzten Stand sofort zeigen.
                 if let cache = OverpassService.restaurantsCacheStand(bbox: box, nurBarrierefrei: !zeigeUngepruefte) {
                     restaurants = cache
                     laedt = false
@@ -142,8 +155,6 @@ final class RestaurantsModel {
                 let gefunden = try await OverpassService.restaurants(bbox: box, stadt: stadt, nurBarrierefrei: !zeigeUngepruefte)
                 guard aktuell() else { return }
                 restaurants = gefunden
-                kamera = .region(.init(center: p,
-                                       span: .init(latitudeDelta: dLat * 2.4, longitudeDelta: dLon * 2.4)))
             }
         } catch {
             guard aktuell() else { return }
