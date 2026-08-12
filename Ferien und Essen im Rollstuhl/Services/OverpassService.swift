@@ -22,7 +22,8 @@ enum OverpassService {
         "https://overpass.kumi.systems/api/interpreter",
         "https://overpass-api.de/api/interpreter",
         "https://overpass.private.coffee/api/interpreter",
-        "https://overpass.osm.ch/api/interpreter",
+        // KEIN overpass.osm.ch: nur Schweizer Daten – gewinnt sonst das Server-
+        // Rennen mit schnellen, leeren Antworten für deutsche Orte.
         "https://overpass.openstreetmap.fr/api/interpreter",
     ]
 
@@ -180,7 +181,8 @@ enum OverpassService {
               let datum = attrs[.modificationDate] as? Date,
               ignoriereAlter || Date().timeIntervalSince(datum) < cacheGueltigkeit,
               let data = try? Data(contentsOf: url),
-              let liste = try? JSONDecoder().decode([Restaurant].self, from: data)
+              let liste = try? JSONDecoder().decode([Restaurant].self, from: data),
+              !liste.isEmpty   // leerer Cache = kein Treffer (z. B. von fehlerhaften Servern)
         else { return nil }
         return liste
     }
@@ -215,7 +217,8 @@ enum OverpassService {
               let datum = attrs[.modificationDate] as? Date,
               ignoriereAlter || Date().timeIntervalSince(datum) < cacheGueltigkeit,
               let data = try? Data(contentsOf: url),
-              let liste = try? JSONDecoder().decode([BarriereOrt].self, from: data)
+              let liste = try? JSONDecoder().decode([BarriereOrt].self, from: data),
+              !liste.isEmpty   // leerer Cache = kein Treffer (z. B. von fehlerhaften Servern)
         else { return nil }
         return liste
     }

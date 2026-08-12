@@ -26,7 +26,6 @@ SERVER = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
-    "https://overpass.osm.ch/api/interpreter",
 ]
 UA = "FerienUndEssenImRollstuhl/1.0 (ploetzlich-querschnitt.de)"
 GASTRO = "restaurant|cafe|fast_food|bar|biergarten|pub|ice_cream"
