@@ -26,16 +26,15 @@ final class FerienhaeuserModel {
     /// Bezugspunkt für Fahrzeit & Sortierung: eingegebener Zielort, sonst GPS-Standort.
     func bezug(standort: CLLocation?) -> CLLocation? { zielKoordinate ?? standort }
 
-    /// Geokodiert den eingegebenen Zielort (Nominatim). Leer = zurück auf GPS.
+    /// Geokodiert den Zielort (Apple zuerst, Nominatim Fallback). Leer = zurück auf GPS.
     func sucheZielort() async {
         let text = zielOrt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { zielKoordinate = nil; return }
         suchtOrt = true; defer { suchtOrt = false }
-        if let t = try? await NominatimService.shared.suche(stadt: text),
-           let lat = Double(t.lat), let lon = Double(t.lon) {
-            zielKoordinate = CLLocation(latitude: lat, longitude: lon)
+        if let koord = await Geocoder.koordinate(fuer: text) {
+            zielKoordinate = CLLocation(latitude: koord.latitude, longitude: koord.longitude)
         } else {
-            fehler = "Ort nicht gefunden."
+            fehler = "Ort nicht gefunden – versuch es genauer (Ort/PLZ)."
         }
     }
 

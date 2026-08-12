@@ -75,26 +75,12 @@ final class NaeheModel {
         let text = adresse.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         laedt = true; fehler = nil
-        guard let koord = await Self.geocode(text) else {
+        guard let koord = await Geocoder.koordinate(fuer: text) else {
             laedt = false
             if orte.isEmpty { fehler = "Adresse nicht gefunden – versuch es genauer (Ort/PLZ)." }
             return
         }
         await laden(um: koord)
-    }
-
-    /// Adresse → Koordinaten. Apples Geocoder zuerst (zuverlässig, keine strengen
-    /// Rate-Limits), Nominatim nur als Fallback – behebt die wackelige Adresssuche.
-    private static func geocode(_ text: String) async -> CLLocationCoordinate2D? {
-        if let treffer = try? await CLGeocoder().geocodeAddressString(text),
-           let loc = treffer.first?.location {
-            return loc.coordinate
-        }
-        if let t = try? await NominatimService.shared.suche(stadt: text),
-           let lat = Double(t.lat), let lon = Double(t.lon) {
-            return .init(latitude: lat, longitude: lon)
-        }
-        return nil
     }
 
     /// Zählt Ladevorgänge; ein langsamer, veralteter Lauf darf den neueren
