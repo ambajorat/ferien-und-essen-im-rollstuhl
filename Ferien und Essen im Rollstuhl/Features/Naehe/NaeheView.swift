@@ -190,7 +190,7 @@ struct NaeheView: View {
                 TextField("Adresse oder Ort", text: $model.adresse)
                     .submitLabel(.search)
                     .autocorrectionDisabled()
-                    .onSubmit { tastaturSchliessen(); Task { await model.ladenFuerAdresse() } }
+                    .onSubmit { adresseSuchen() }
                 if model.adresse.isEmpty {
                     // Standort verwenden – im Feld, großes Tap-Ziel, mit Lade-Spinner.
                     Button { standortSuchen() } label: {
@@ -212,15 +212,23 @@ struct NaeheView: View {
             .padding(.horizontal, 10).padding(.vertical, 9)
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
 
-            Button("Suchen") { tastaturSchliessen(); Task { await model.ladenFuerAdresse() } }
+            Button("Suchen") { adresseSuchen() }
                 .buttonStyle(.borderedProminent)
                 .disabled(model.adresse.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }
 
+    /// Adresse suchen und die Karte anschließend an diese Stelle springen lassen.
+    private func adresseSuchen() {
+        tastaturSchliessen()
+        kartenRegion = nil          // gemerkte Kartenposition verwerfen → springt zur Suche
+        Task { await model.ladenFuerAdresse() }
+    }
+
     /// „Meinen Standort" – robust: erzwingt einen frischen Fix, mit Spinner.
     private func standortSuchen() {
         tastaturSchliessen()
+        kartenRegion = nil
         Task {
             suchtStandort = true
             defer { suchtStandort = false }

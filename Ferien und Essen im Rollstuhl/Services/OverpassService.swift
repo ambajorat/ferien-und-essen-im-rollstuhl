@@ -40,7 +40,7 @@ enum OverpassService {
         (
           nwr["amenity"~"restaurant|cafe|fast_food|bar|biergarten"]["wheelchair"~"yes|limited"](\(b));
         );
-        out center 400;
+        out center 5000;
         """
 
         let ergebnis = try await elemente(query: query)
@@ -80,7 +80,7 @@ enum OverpassService {
           nwr["amenity"="parking_space"]["wheelchair"="designated"](around:\(umkreis));
           nwr["tourism"~"hotel|guest_house|hostel|motel|resort"]["wheelchair"~"yes|limited"](around:\(umkreis));
         );
-        out center 400;
+        out center 1500;
         """
 
         do {

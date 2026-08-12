@@ -168,7 +168,7 @@ struct RestaurantsView: View {
                         TextField("Deine Stadt", text: $model.stadt)
                             .submitLabel(.search)
                             .autocorrectionDisabled()
-                            .onSubmit { tastaturSchliessen(); Task { await model.laden() } }
+                            .onSubmit { stadtLaden() }
                         // Kompass „In meiner Nähe" direkt im Feld (Stadt aus Standort).
                         Button { standortSuchen() } label: {
                             if suchtStandort {
@@ -183,11 +183,8 @@ struct RestaurantsView: View {
                     .padding(.horizontal, 10).padding(.vertical, 9)
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
 
-                    Button("Anzeigen") {
-                        tastaturSchliessen()
-                        Task { await model.laden() }
-                    }
-                    .buttonStyle(.borderedProminent)
+                    Button("Anzeigen") { stadtLaden() }
+                        .buttonStyle(.borderedProminent)
                 }
                 ScoreFilter(schwelle: $model.scoreSchwelle)
                 if location.standort != nil || model.istHamburg {
@@ -238,9 +235,17 @@ struct RestaurantsView: View {
         }
     }
 
+    /// Stadt laden und die Karte anschließend dorthin springen lassen.
+    private func stadtLaden() {
+        tastaturSchliessen()
+        kartenRegion = nil
+        Task { await model.laden() }
+    }
+
     /// „In meiner Nähe" – Stadt aus dem aktuellen Standort, robust (frischer Fix, Spinner).
     private func standortSuchen() {
         tastaturSchliessen()
+        kartenRegion = nil
         Task {
             suchtStandort = true
             defer { suchtStandort = false }

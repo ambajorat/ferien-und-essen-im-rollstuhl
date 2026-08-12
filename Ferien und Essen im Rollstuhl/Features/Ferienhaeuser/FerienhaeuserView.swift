@@ -182,6 +182,7 @@ struct FerienhaeuserView: View {
 
     private func sucheOrt() {
         tastaturSchliessen()
+        kartenRegion = nil          // Karte an den neuen Zielort springen lassen
         Task {
             await model.sucheZielort()
             if let z = model.zielKoordinate {
@@ -195,6 +196,7 @@ struct FerienhaeuserView: View {
     /// damit die Fahrzeiten ab dem aktuellen Standort berechnet werden.
     private func standortNutzen() {
         tastaturSchliessen()
+        kartenRegion = nil
         Task {
             suchtStandort = true
             defer { suchtStandort = false }
