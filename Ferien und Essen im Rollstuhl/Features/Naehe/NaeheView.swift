@@ -58,10 +58,10 @@ final class NaeheModel {
         }.joined(separator: " · ")
     }
 
-    /// Suchradius: folgt dem Entfernungsfilter, sonst 2 km (1–5 km).
-    /// Bewusst nicht zu groß – kleinere Umkreise laden bei überlastetem Overpass schneller.
+    /// Suchradius: folgt dem Entfernungsfilter, sonst 5 km (1–5 km).
+    /// Größerer Standard deckt auch ländliche Gegenden ab; dank lokalem Feed günstig.
     private var suchRadius: Double {
-        min(5000, max(1000, maxEntfernungMeter > 0 ? maxEntfernungMeter : 2000))
+        min(5000, max(1000, maxEntfernungMeter > 0 ? maxEntfernungMeter : 5000))
     }
 
     /// „In meiner Nähe“ – um den aktuellen Standort laden.
