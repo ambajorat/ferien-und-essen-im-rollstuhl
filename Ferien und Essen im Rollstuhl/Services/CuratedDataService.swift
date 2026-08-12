@@ -32,9 +32,18 @@ enum CuratedDataService {
             try? data.write(to: cacheURL) // Offline-Kopie aktualisieren
             return dekodiert
         } catch {
-            // Offline-Fallback: letzte bekannte Version
-            let data = try Data(contentsOf: cacheURL)
-            return try JSONDecoder().decode(T.self, from: data)
+            // Offline-Fallback 1: letzte heruntergeladene Version
+            if let data = try? Data(contentsOf: cacheURL),
+               let dekodiert = try? JSONDecoder().decode(T.self, from: data) {
+                return dekodiert
+            }
+            // Offline-Fallback 2: mitgelieferter Startdatensatz (Stand vom App-Build) –
+            // damit die App auch beim allerersten Start ohne Netz funktioniert.
+            if let seed = Bundle.main.url(forResource: cacheName, withExtension: nil),
+               let data = try? Data(contentsOf: seed) {
+                return try JSONDecoder().decode(T.self, from: data)
+            }
+            throw error
         }
     }
 }
