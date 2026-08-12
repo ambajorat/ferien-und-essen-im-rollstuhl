@@ -153,10 +153,14 @@ def overpass(iso: str, cell: float = CELL_GRAD,
 
 
 def ist_reichhaltig(el: dict) -> bool:
-    """Hat der Eintrag echte Info? (Barrierefreiheits-Beschreibung oder ≥4 Sterne).
-    Filter für den kuratierten Feed – flache „nur wheelchair=yes"-Einträge fliegen raus."""
+    """Hat der Eintrag echte Info? (Barrierefreiheits-Beschreibung, rollstuhl-
+    gerechtes WC oder ≥4 Sterne). Filter für den kuratierten Feed – flache
+    „nur wheelchair=yes"-Einträge fliegen raus."""
     t = el.get("tags", {})
     if t.get("wheelchair:description:de") or t.get("wheelchair:description"):
+        return True
+    # Explizit getaggtes Rollstuhl-WC ist ein starkes Signal (z. B. 25hours Köln).
+    if (t.get("toilets:wheelchair") or t.get("wheelchair:toilets")) in ("yes", "limited"):
         return True
     m = re.match(r"\d+", t.get("stars", "") or "")
     return bool(m and int(m.group()) >= 4)
