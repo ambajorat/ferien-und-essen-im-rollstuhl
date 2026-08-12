@@ -33,16 +33,19 @@ enum OverpassService {
     /// Wie lange ein gecachtes Ergebnis gültig bleibt.
     static let cacheGueltigkeit: TimeInterval = 12 * 3600
 
+    /// `nurBarrierefrei=false` lädt auch Restaurants ohne Rollstuhl-Tag (Zustand
+    /// „unbekannt") – für den optionalen „auch ungeprüfte anzeigen"-Schalter.
     static func restaurants(bbox: (s: Double, w: Double, n: Double, o: Double),
-                            stadt: String) async throws -> [Restaurant] {
-        let key = cacheKey(bbox)
+                            stadt: String, nurBarrierefrei: Bool = true) async throws -> [Restaurant] {
+        let key = cacheKey(bbox) + (nurBarrierefrei ? "" : "-alle")
         if let gecacht = ausCache(key) { return gecacht }   // sofort
 
         let b = "\(bbox.s),\(bbox.w),\(bbox.n),\(bbox.o)"
+        let rollstuhl = nurBarrierefrei ? #"["wheelchair"~"yes|limited"]"# : ""
         let query = """
-        [out:json][timeout:12];
+        [out:json][timeout:25];
         (
-          nwr["amenity"~"restaurant|cafe|fast_food|bar|biergarten"]["wheelchair"~"yes|limited"](\(b));
+          nwr["amenity"~"restaurant|cafe|fast_food|bar|biergarten"]\(rollstuhl)(\(b));
         );
         out center 5000;
         """
@@ -166,8 +169,9 @@ enum OverpassService {
 
     /// Letzter bekannter Stand für eine Stadt-BBox (auch abgelaufen), sofort & ohne Netz.
     /// Für „stale-while-revalidate": erst anzeigen, dann im Hintergrund aktualisieren.
-    static func restaurantsCacheStand(bbox: (s: Double, w: Double, n: Double, o: Double)) -> [Restaurant]? {
-        ausCache(cacheKey(bbox), ignoriereAlter: true)
+    static func restaurantsCacheStand(bbox: (s: Double, w: Double, n: Double, o: Double),
+                                      nurBarrierefrei: Bool = true) -> [Restaurant]? {
+        ausCache(cacheKey(bbox) + (nurBarrierefrei ? "" : "-alle"), ignoriereAlter: true)
     }
 
     private static func ausCache(_ key: String, ignoriereAlter: Bool = false) -> [Restaurant]? {

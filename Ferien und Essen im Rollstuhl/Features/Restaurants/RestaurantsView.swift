@@ -54,6 +54,8 @@ final class RestaurantsModel {
 
     /// OSM-Einträge in Hamburg zusätzlich zur Kern-Liste laden (wie der Schalter auf der Website).
     var osmErgaenzen = true
+    /// Optional auch Restaurants ohne Rollstuhl-Tag (Zustand „unbekannt") zeigen.
+    var zeigeUngepruefte = false
     var istHamburg: Bool { stadt.lowercased().contains("hamburg") }
 
     /// Hamburg-Kartenausschnitt (fest, spart die Nominatim-Anfrage).
@@ -105,13 +107,13 @@ final class RestaurantsModel {
                     ergaenzeOSM = true
                     // Letzten OSM-Stand sofort mit einmischen → volle Liste ohne Warten,
                     // die Live-Abfrage aktualisiert danach.
-                    if let cache = OverpassService.restaurantsCacheStand(bbox: Self.hamburgBBox) {
+                    if let cache = OverpassService.restaurantsCacheStand(bbox: Self.hamburgBBox, nurBarrierefrei: !zeigeUngepruefte) {
                         restaurants = kuratiert + cache.filter { k in
                             !kuratiert.contains { $0.istWahrscheinlichDasselbe(wie: k) }
                         }
                     }
                     let osm = (try? await OverpassService.restaurants(
-                        bbox: Self.hamburgBBox, stadt: "Hamburg")) ?? []
+                        bbox: Self.hamburgBBox, stadt: "Hamburg", nurBarrierefrei: !zeigeUngepruefte)) ?? []
                     guard aktuell() else { return }
                     // Dubletten (nah beieinander + ähnlicher Name) fliegen raus.
                     let neu = osm.filter { kandidat in
@@ -133,11 +135,11 @@ final class RestaurantsModel {
                 let box = (s: p.latitude - dLat, w: p.longitude - dLon,
                            n: p.latitude + dLat, o: p.longitude + dLon)
                 // Letzten bekannten Stand sofort zeigen, dann im Hintergrund aktualisieren.
-                if let cache = OverpassService.restaurantsCacheStand(bbox: box) {
+                if let cache = OverpassService.restaurantsCacheStand(bbox: box, nurBarrierefrei: !zeigeUngepruefte) {
                     restaurants = cache
                     laedt = false
                 }
-                let gefunden = try await OverpassService.restaurants(bbox: box, stadt: stadt)
+                let gefunden = try await OverpassService.restaurants(bbox: box, stadt: stadt, nurBarrierefrei: !zeigeUngepruefte)
                 guard aktuell() else { return }
                 restaurants = gefunden
                 kamera = .region(.init(center: p,
@@ -188,16 +190,17 @@ struct RestaurantsView: View {
                         .buttonStyle(.borderedProminent)
                 }
                 ScoreFilter(schwelle: $model.scoreSchwelle)
-                if location.standort != nil || model.istHamburg {
-                    FlowLayout(spacing: Theme.Abstand.s) {
-                        if location.standort != nil {
-                            UmkreisChip(maxMeter: $model.maxEntfernungMeter)
-                        }
-                        if model.istHamburg {
-                            FilterToggleChip(symbol: "map", text: "Mehr Orte", an: $model.osmErgaenzen)
-                                .onChange(of: model.osmErgaenzen) { Task { await model.laden() } }
-                        }
+                FlowLayout(spacing: Theme.Abstand.s) {
+                    if location.standort != nil {
+                        UmkreisChip(maxMeter: $model.maxEntfernungMeter)
                     }
+                    if model.istHamburg {
+                        FilterToggleChip(symbol: "map", text: "Mehr Orte", an: $model.osmErgaenzen)
+                            .onChange(of: model.osmErgaenzen) { Task { await model.laden() } }
+                    }
+                    FilterToggleChip(symbol: "questionmark.circle", text: "auch ungeprüfte",
+                                     an: $model.zeigeUngepruefte)
+                        .onChange(of: model.zeigeUngepruefte) { Task { await model.laden() } }
                 }
                 Picker("Ansicht", selection: $zeigtKarte) {
                     Label("Liste", systemImage: "list.bullet").tag(false)
@@ -283,8 +286,9 @@ struct RestaurantsView: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: Theme.Abstand.s)
-                    Circle().fill(r.istGruen ? .green : .red).frame(width: 10)
-                        .accessibilityLabel(r.istGruen ? "Toilette barrierefrei oder eingeschränkt" : "Toilette nicht erreichbar oder unbekannt")
+                    Circle().fill(r.score == nil ? .gray : (r.istGruen ? .green : .red)).frame(width: 10)
+                        .accessibilityLabel(r.score == nil ? "Barrierefreiheit unbekannt"
+                            : (r.istGruen ? "Toilette barrierefrei oder eingeschränkt" : "Toilette nicht erreichbar oder unbekannt"))
                 }
                 .padding(.vertical, Theme.Abstand.xs + 2)
             }
