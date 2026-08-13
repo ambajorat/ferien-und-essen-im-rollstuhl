@@ -4,7 +4,9 @@ import CoreLocation
 
 @Observable
 final class RestaurantsModel {
-    var stadt = "Hamburg"
+    /// Startet leer: beim ersten Öffnen wird der Standort versucht (siehe .task),
+    /// sonst wartet das Feld auf eine Eingabe – kein fest verdrahtetes „Hamburg" mehr.
+    var stadt = ""
     var restaurants: [Restaurant] = []
     var laedt = false
     var ergaenzeOSM = false      // Kuratierte sind da, OSM lädt noch nach
@@ -89,6 +91,8 @@ final class RestaurantsModel {
     private var ladeGeneration = 0
 
     func laden() async {
+        // Ohne Ort nichts laden (Startzustand) – die View zeigt dann den Hinweis.
+        guard !stadt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         ladeGeneration += 1
         let generation = ladeGeneration
         func aktuell() -> Bool { generation == ladeGeneration }
@@ -228,6 +232,15 @@ struct RestaurantsView: View {
                 else if let fehler = model.fehler {
                     ContentUnavailableView(fehler, systemImage: "exclamationmark.triangle")
                 }
+                else if model.restaurants.isEmpty,
+                        model.stadt.trimmingCharacters(in: .whitespaces).isEmpty {
+                    // Startzustand ohne Standort-Freigabe: freundlich zur Eingabe einladen.
+                    ContentUnavailableView {
+                        Label("Wo möchtest du essen?", systemImage: "fork.knife")
+                    } description: {
+                        Text("Stadt oder Adresse eingeben – oder tippe auf \(Image(systemName: "location.fill")) im Suchfeld.")
+                    }
+                }
                 else if zeigtKarte { karte } else { liste }
             }
             .padding(.horizontal)
@@ -243,7 +256,16 @@ struct RestaurantsView: View {
             .task {
                 // Nur beim ersten Erscheinen laden – nicht bei jeder Rückkehr
                 // aus der Detailansicht (sonst „Liste kurz weg / verschwindet“).
-                if model.restaurants.isEmpty { await model.laden() }
+                guard model.restaurants.isEmpty else { return }
+                if model.stadt.isEmpty {
+                    // Erststart: Standort versuchen; ohne Freigabe bleibt das
+                    // Feld leer und die View zeigt den Eingabe-Hinweis.
+                    if let standort = await location.aktuellePosition() {
+                        await model.ladenFuerStandort(standort)
+                    }
+                } else {
+                    await model.laden()
+                }
             }
             .sheet(isPresented: $zeigtVorschlag) { VorschlagSheet() }
             .sheet(isPresented: $zeigtScoreInfo) { ScoreInfoSheet() }
