@@ -71,4 +71,17 @@ struct Unterkunft: Identifiable, Codable, Hashable {
         let km = standort.distance(from: ziel) / 1000 * AppConfig.umwegfaktor
         return Int((km / AppConfig.durchschnittKmh) * 60)
     }
+
+    /// Lesbare Fahrzeit: „vor Ort" (< 5 Min), „35 Min", „1:20 h", „ca. 4 h" (ab 3 h).
+    /// nil, wenn keine Fahrzeit bestimmbar ist – dann zeigt die Zeile nichts an,
+    /// statt eines irritierenden „0:00 h".
+    func fahrzeitText(von standort: CLLocation?) -> String? {
+        guard let min = fahrzeitMinuten(von: standort) else { return nil }
+        switch min {
+        case ..<5: return "vor Ort"
+        case ..<60: return "\(min) Min"
+        case ..<180: return "\(min / 60):\(String(format: "%02d", min % 60)) h"
+        default: return "ca. \(Int((Double(min) / 60).rounded())) h"
+        }
+    }
 }

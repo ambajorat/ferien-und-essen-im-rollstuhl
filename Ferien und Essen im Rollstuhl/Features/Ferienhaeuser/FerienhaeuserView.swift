@@ -210,15 +210,17 @@ struct FerienhaeuserView: View {
     /// Zeigt, worauf sich die Fahrzeiten gerade beziehen.
     @ViewBuilder private var standortZeile: some View {
         HStack(spacing: 6) {
+            // Sagt klar, WAS die Liste zeigt und WORAUF sich die Reihenfolge bezieht –
+            // sonst ist bei leerem Zielort-Feld unklar, ob man schon Ergebnisse sieht.
             if model.zielKoordinate != nil {
                 Image(systemName: "mappin.circle.fill").foregroundStyle(Theme.akzent)
-                Text("Fahrzeiten & Reihenfolge ab „\(model.zielOrt)“")
+                Text("Nächste zu „\(model.zielOrt)“ zuerst")
             } else if location.standort != nil {
                 Image(systemName: "location.fill").foregroundStyle(Theme.akzent)
-                Text("Fahrzeiten ab deinem aktuellen Standort")
+                Text("Alle Unterkünfte – nächste zu deinem Standort zuerst")
             } else if location.status == .denied || location.status == .restricted {
                 Image(systemName: "location.slash").foregroundStyle(.secondary)
-                Text("Fahrzeiten ab Pinneberg – Zielort eingeben oder Standort freigeben")
+                Text("Alle Unterkünfte – Zielort eingeben für Fahrzeiten")
                 Spacer()
                 Button("Einstellungen") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -227,7 +229,7 @@ struct FerienhaeuserView: View {
                 }
             } else {
                 Image(systemName: "location.slash").foregroundStyle(.secondary)
-                Text("Zielort eingeben – oder Standort wird ermittelt (bis dahin: ab Pinneberg)")
+                Text("Alle Unterkünfte – Standort wird ermittelt …")
             }
             Spacer(minLength: 0)
         }
@@ -236,7 +238,7 @@ struct FerienhaeuserView: View {
     }
 
     private var filterZeile: some View {
-        FlowLayout(spacing: 8) {
+        ChipZeile {
             FilterMenuChip(symbol: "house",
                            text: model.typ.map { typLabel($0) } ?? "Typ",
                            aktiv: model.typ != nil) {
@@ -262,8 +264,25 @@ struct FerienhaeuserView: View {
                     Button("≤ \(h) h") { model.maxFahrzeitMinuten = h * 60 }
                 }
             }
-            FilterToggleChip(symbol: "figure.roll", text: "Geeignet", an: $model.nurGeeignet)
-            FilterToggleChip(symbol: "pawprint", text: "Haustier", an: $model.nurHaustier)
+            // Seltener geänderte Schalter in EINEM Menü → Kopf bleibt eine Reihe.
+            // „Geeignet" ist Standard (Kern der App); der Chip zeigt, wenn davon abgewichen wird.
+            FilterMenuChip(symbol: "slider.horizontal.3",
+                           text: mehrText,
+                           aktiv: !model.nurGeeignet || model.nurHaustier) {
+                Toggle("Nur rollstuhlgeeignete", systemImage: "figure.roll", isOn: $model.nurGeeignet)
+                Toggle("Haustier erlaubt", systemImage: "pawprint", isOn: $model.nurHaustier)
+            }
+            .accessibilityLabel("Weitere Filter")
+        }
+    }
+
+    /// Text des „Mehr"-Chips: benennt aktive Abweichungen vom Standard.
+    private var mehrText: String {
+        switch (model.nurGeeignet, model.nurHaustier) {
+        case (true, false): "Mehr"
+        case (true, true): "Haustier"
+        case (false, false): "Alle"
+        case (false, true): "Alle · Haustier"
         }
     }
 
@@ -345,8 +364,8 @@ struct UnterkunftZeile: View {
                 Text(u.titel).font(.headline).lineLimit(2)
                 HStack(spacing: Theme.Abstand.s) {
                     if let region = u.region, !region.isEmpty { Text(region) }
-                    if let min = u.fahrzeitMinuten(von: standort) {
-                        Label("\(min / 60):\(String(format: "%02d", min % 60)) h", systemImage: "car")
+                    if let text = u.fahrzeitText(von: standort) {
+                        Label(text, systemImage: "car")
                     }
                     if let p = u.personen { Label("\(p)", systemImage: "person.2") }
                     if u.hundErlaubt == true { Image(systemName: "pawprint") }

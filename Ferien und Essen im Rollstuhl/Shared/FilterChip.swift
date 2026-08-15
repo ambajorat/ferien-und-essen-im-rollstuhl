@@ -13,16 +13,18 @@ struct FilterChipLabel: View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
                 .font(.footnote.weight(.semibold))
-            Text(text)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
+            if !text.isEmpty {   // leer = reiner Icon-Chip (platzsparend)
+                Text(text)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+            }
             if istMenu {
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.bold))
                     .opacity(0.6)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .foregroundStyle(aktiv ? Color.black : Color.primary)
         .background {
@@ -67,5 +69,19 @@ struct FilterToggleChip: View {
             FilterChipLabel(symbol: an ? "checkmark" : symbol, text: text, aktiv: an)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Eine Reihe Filter-Chips, horizontal scrollbar (iOS-Muster wie App Store/Maps):
+/// bleibt bei jeder Schriftgröße einzeilig, statt den Kopf mit Umbrüchen zu verlängern.
+struct ChipZeile<Inhalt: View>: View {
+    @ViewBuilder var inhalt: () -> Inhalt
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Abstand.s) { inhalt() }
+                .padding(.horizontal, 2)   // Rand für die Chip-Konturen
+        }
+        .scrollClipDisabled()
     }
 }

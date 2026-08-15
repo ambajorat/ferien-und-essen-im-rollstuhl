@@ -331,13 +331,19 @@ private struct BarriereOrtZeile: View {
                     }
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
-                if !ort.kennzeichnungen.isEmpty {
+                if !ort.kennzeichnungen.isEmpty || offenJetzt != nil {
                     HStack(spacing: Theme.Abstand.xs + 2) {
                         ForEach(ort.kennzeichnungen) { KennzeichnungChip(marke: $0) }
+                        // „jetzt geöffnet/geschlossen" – für Toiletten die eigentlich relevante Info.
+                        if let offenJetzt {
+                            KennzeichnungChip(marke: .init(
+                                text: offenJetzt ? "jetzt geöffnet" : "jetzt geschlossen",
+                                stil: offenJetzt ? .gut : .warnung))
+                        }
                     }
                 }
-                if !ort.details.isEmpty {
-                    Text(ort.details.joined(separator: " · "))
+                if !detailsLesbar.isEmpty {
+                    Text(detailsLesbar.joined(separator: " · "))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -352,6 +358,16 @@ private struct BarriereOrtZeile: View {
             .accessibilityLabel("Route zu \(ort.name)")
         }
         .padding(.vertical, Theme.Abstand.xs + 2)
+    }
+
+    /// Öffnungszeiten aus den Details eingedeutscht („Mo–Fr 12–16 Uhr"), Rest unverändert.
+    private var detailsLesbar: [String] {
+        ort.details.map { Oeffnungszeiten.istZeitangabe($0) ? Oeffnungszeiten.lesbar($0) : $0 }
+    }
+
+    /// Gerade geöffnet? nil, wenn keine (auswertbare) Öffnungszeit vorhanden ist.
+    private var offenJetzt: Bool? {
+        ort.details.first(where: Oeffnungszeiten.istZeitangabe).flatMap { Oeffnungszeiten.offen($0) }
     }
 
     private var farbe: Color {

@@ -205,7 +205,7 @@ struct RestaurantsView: View {
                         .buttonStyle(.borderedProminent)
                 }
                 ScoreFilter(schwelle: $model.scoreSchwelle)
-                FlowLayout(spacing: Theme.Abstand.s) {
+                ChipZeile {
                     if location.standort != nil {
                         UmkreisChip(maxMeter: $model.maxEntfernungMeter)
                     }
