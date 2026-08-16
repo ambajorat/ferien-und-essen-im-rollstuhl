@@ -55,9 +55,10 @@
     <select name="amenity">
       {% for a in ['restaurant','cafe','fast_food','bar','biergarten'] %}<option>{{ a }}</option>{% endfor %}
     </select>
-    <label>lat</label><input type="text" name="lat" value="{{ row.lat or '' }}">
-    <label>lon</label><input type="text" name="lon" value="{{ row.lon or '' }}">
-    <p class="muted">Ohne Koordinaten bitte den Ort erst geocodieren.</p>
+    <label>lat</label><input type="text" name="lat" value="{{ lat_vor or '' }}">
+    <label>lon</label><input type="text" name="lon" value="{{ lon_vor or '' }}">
+    <p class="muted">Koordinaten wurden – falls nötig – automatisch aus der Adresse
+      geocodiert. Bitte kurz auf der Karte prüfen. Komma oder Punkt sind beide ok.</p>
   {% endif %}
 
   <p style="margin-top:16px">

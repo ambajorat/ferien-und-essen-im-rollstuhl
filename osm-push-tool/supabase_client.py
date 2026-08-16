@@ -49,6 +49,30 @@ def vorschlaege_kandidaten():
     })
 
 
+def liste_kandidaten():
+    """Offene Vorschläge (Nutzer + Agent) für die kuratierte Hamburg-Liste.
+    status: 'offen' → 'uebernommen' | 'abgelehnt' (gesetzt vom Review)."""
+    return _get("vorschlaege", {
+        "select": "*",
+        "status": "eq.offen",
+        "order": "created_at.desc",
+    })
+
+
+def markiere_liste(row_id, status):
+    _patch("vorschlaege", row_id, {"status": status})
+
+
+def vorschlag_anlegen(daten: dict):
+    """Neuen Vorschlag anlegen (vom Restaurant-Agenten). Rückgabe: id."""
+    r = requests.post(f"{BASE}/vorschlaege",
+                      headers={**HEADERS, "Prefer": "return=representation"},
+                      json=daten, timeout=20)
+    r.raise_for_status()
+    rows = r.json()
+    return rows[0]["id"] if rows else None
+
+
 def eintrag(table, row_id):
     rows = _get(table, {"select": "*", "id": f"eq.{row_id}", "limit": 1})
     return rows[0] if rows else None

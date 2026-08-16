@@ -115,17 +115,54 @@ def enrich_node(token, node_id, neue_tags):
     raise RuntimeError("Konflikt: Knoten wurde zwischenzeitlich geändert")
 
 
+def _coord(value, lo, hi, name):
+    """Robuste Koordinaten-Prüfung: akzeptiert Komma, prüft Bereich.
+    Wirft eine klare Meldung statt eines rohen OSM-400."""
+    try:
+        f = float(str(value).strip().replace(",", "."))
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} ist keine gültige Zahl: {value!r} "
+                         "(Ort geocodieren oder Koordinate manuell eintragen).")
+    if not (lo <= f <= hi):
+        raise ValueError(f"{name} außerhalb des gültigen Bereichs ({lo}…{hi}): {f}")
+    return f
+
+
 def create_node(token, lat, lon, tags):
     """Neuen Knoten anlegen. Gibt (changeset, node_id) zurück."""
+    latf = _coord(lat, -90, 90, "lat")
+    lonf = _coord(lon, -180, 180, "lon")
     cs = open_changeset(token)
     try:
         r = requests.put(f"{API}/node/create",
-                         data=_node_xml(None, None, cs, lat, lon, tags).encode(),
+                         data=_node_xml(None, None, cs, latf, lonf, tags).encode(),
                          headers={**_headers(token), "Content-Type": "text/xml"}, timeout=20)
-        r.raise_for_status()
+        if not r.ok:
+            # OSM schreibt den echten Grund in den Body – den zeigen wir an,
+            # statt nur „400 Bad Request".
+            raise RuntimeError(f"OSM {r.status_code} bei node/create: "
+                               f"{r.text.strip()[:300] or '(keine Details)'}")
         return cs, int(r.text.strip())
     finally:
         close_changeset(token, cs)
+
+
+def geocode(address, city=None):
+    """Adresse → (lat, lon) via Nominatim. Nominatim-Policy: eigener User-Agent,
+    max ~1 Anfrage/s. Liefert (None, None), wenn nichts gefunden."""
+    q = ", ".join(p for p in [address, city, "Deutschland"] if p)
+    try:
+        r = requests.get("https://nominatim.openstreetmap.org/search",
+                         params={"q": q, "format": "json", "limit": 1,
+                                 "accept-language": "de"},
+                         headers={"User-Agent": CREATED_BY}, timeout=20)
+        r.raise_for_status()
+        js = r.json()
+    except Exception:
+        return None, None
+    if not js:
+        return None, None
+    return js[0]["lat"], js[0]["lon"]
 
 
 # ---- Mapping unserer Felder -> OSM-Tags ---------------------------------

@@ -12,6 +12,18 @@
   </div>
 </header>
 
+<h2>Hamburg-Liste → Website &amp; App ({{ liste|length }})</h2>
+<p class="muted">Offene Vorschläge (Nutzer &amp; Agent) für die kuratierte Hamburg-Liste. „Übernehmen“ schreibt in
+<code>hamburg-daten.json</code> – Website und App ziehen automatisch nach.</p>
+{% for v in liste %}
+  <div class="karte">
+    <strong>{{ v.name }}</strong> · {{ v.stadt or "Hamburg" }}
+    <span class="muted">{{ v.created_at[:10] }} · {{ v.einreicher or "anonym" }}</span><br>
+    {{ v.adresse or "" }} · Zugang: {{ v.zugang or "?" }} · WC: {{ v.wc or "?" }}
+    <p><a class="btn" href="{{ url_for('liste_review', row_id=v.id) }}">Prüfen &amp; übernehmen</a></p>
+  </div>
+{% else %}<p class="muted">Keine offenen Kandidaten.</p>{% endfor %}
+
 <h2>Belege → bestehende Knoten anreichern ({{ belege|length }})</h2>
 {% for b in belege %}
   <div class="karte">

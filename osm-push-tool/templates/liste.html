@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="{{ url_for('index') }}">&larr; Zurück</a></p>
+<h1>In Hamburg-Liste übernehmen</h1>
+
+<div class="karte">
+  <strong>{{ row.name }}</strong> · {{ row.stadt or "Hamburg" }}
+  <span class="muted">{{ row.created_at[:10] }} · von {{ row.einreicher or "anonym" }}</span><br>
+  {{ row.adresse or "" }}<br>
+  {% if notiz %}<p style="white-space:pre-wrap;margin:6px 0 0">{{ notiz }}</p>{% endif %}
+</div>
+
+{% if dublette %}
+  <div class="flash">⚠️ Wahrscheinlich schon in der Liste: <strong>{{ dublette.name }}</strong>
+    ({{ dublette.district or "?" }}, {{ dublette.src }}). Übernehmen wird abgelehnt – bitte prüfen und ggf. „Ablehnen“.</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('liste_aktion', row_id=row.id) }}">
+  <label>Name</label>
+  <input type="text" name="name" value="{{ vor.name }}" required>
+
+  <label>Stadtteil</label>
+  <input type="text" name="district" value="{{ vor.district }}" placeholder="z. B. Sternschanze">
+
+  <label>lat</label><input type="text" name="lat" value="{{ vor.lat }}" required>
+  <label>lon</label><input type="text" name="lon" value="{{ vor.lon }}" required>
+  <p class="muted">Koordinaten wurden – falls nötig – aus der Adresse geocodiert; kurz auf der Karte prüfen.</p>
+
+  <label>Quelle</label>
+  <select name="src">
+    <option value="web" {{ 'selected' if vor.src=='web' else '' }}>recherchiert (web)</option>
+    <option value="tested" {{ 'selected' if vor.src=='tested' else '' }}>selbst getestet</option>
+  </select>
+
+  <label>WC</label>
+  <select name="wc">
+    {% for val, txt in [('yes','barrierefrei'),('limited','eingeschränkt'),('no','nicht erreichbar'),('unknown','unbekannt')] %}
+      <option value="{{ val }}" {{ 'selected' if val==vor.wc else '' }}>{{ txt }}</option>
+    {% endfor %}
+  </select>
+
+  <label>Zugang (Freitext, wird für die Bewertung ausgewertet: „einfach/gut/barrierefrei/Rampe“ = voll, „beschwerlich“ = teilweise)</label>
+  <input type="text" name="zugang" value="{{ vor.zugang }}" placeholder="z. B. Ebenerdig, breite Tür">
+
+  <label>Sitzen (leer lassen = kein Platz-Punkt)</label>
+  <input type="text" name="sitzen" value="{{ vor.sitzen }}" placeholder="z. B. Gut möglich, Tische frei stehend">
+
+  <label>Toilette (Freitext)</label>
+  <input type="text" name="toilette" value="{{ vor.toilette }}" placeholder="z. B. Barrierefreies WC im EG">
+
+  <p style="margin-top:16px">
+    <button type="submit" {{ 'disabled' if dublette else '' }}>Übernehmen → hamburg-daten.json</button>
+    <button type="submit" class="sekundaer" name="aktion" value="ablehnen">Ablehnen</button>
+  </p>
+</form>
+{% endblock %}
