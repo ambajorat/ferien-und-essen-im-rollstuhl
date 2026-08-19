@@ -20,7 +20,13 @@
     <strong>{{ v.name }}</strong> · {{ v.stadt or "Hamburg" }}
     <span class="muted">{{ v.created_at[:10] }} · {{ v.einreicher or "anonym" }}</span><br>
     {{ v.adresse or "" }} · Zugang: {{ v.zugang or "?" }} · WC: {{ v.wc or "?" }}
-    <p><a class="btn" href="{{ url_for('liste_review', row_id=v.id) }}">Prüfen &amp; übernehmen</a></p>
+    <p style="display:flex;gap:8px;align-items:center;margin-bottom:0">
+      <a class="btn" href="{{ url_for('liste_review', row_id=v.id) }}">Prüfen &amp; übernehmen</a>
+      <form method="post" action="{{ url_for('liste_aktion', row_id=v.id) }}" style="margin:0"
+            onsubmit="return confirm('„{{ v.name }}“ ablehnen?')">
+        <button type="submit" class="sekundaer" name="aktion" value="ablehnen">Ablehnen</button>
+      </form>
+    </p>
   </div>
 {% else %}<p class="muted">Keine offenen Kandidaten.</p>{% endfor %}
 
