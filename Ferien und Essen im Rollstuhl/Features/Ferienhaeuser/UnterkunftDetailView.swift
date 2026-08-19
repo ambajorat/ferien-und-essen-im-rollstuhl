@@ -57,5 +57,6 @@ struct UnterkunftDetailView: View {
         }
         .navigationTitle(unterkunft.titel)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { Nutzmomente.shared.zaehlen() }   // Detail geöffnet = App hat geholfen
     }
 }

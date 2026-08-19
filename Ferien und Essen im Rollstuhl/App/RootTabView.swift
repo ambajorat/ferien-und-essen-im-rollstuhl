@@ -19,6 +19,7 @@ struct RootTabView: View {
                 .tabItem { Label("Info", systemImage: "info.circle") }
         }
         .task { location.anfordern() }   // Standort direkt beim Start holen
+        .bewertungAnfragen()              // dezent um Bewertung bitten (Nutzmomente)
     }
 }
 
@@ -28,12 +29,27 @@ struct InfoView: View {
         NavigationStack {
             List {
                 Section("Über") {
-                    Text("Ferien und Essen im Rollstuhl – barrierefreie Restaurants und Ferienunterkünfte, kuratiert von André M. Bajorat.")
+                    Text("Barrierefrei unterwegs – barrierefreie Restaurants, Unterkünfte, Toiletten und Parkplätze, kuratiert von André M. Bajorat.")
                     Link("ploetzlich-querschnitt.de", destination: URL(string: "https://ploetzlich-querschnitt.de")!)
+                }
+                Section {
+                    // Teilen-Sheet mit Text + App-Store-Link (Nachrichten, Mail, WhatsApp …).
+                    ShareLink(item: AppConfig.appStoreURL,
+                              message: Text(AppConfig.empfehlungsText)) {
+                        zeile("App empfehlen", symbol: "square.and.arrow.up")
+                    }
+                    // Direkt ins Bewertungsformular – requestReview zeigt oft nichts.
+                    Link(destination: AppConfig.bewertenURL) {
+                        zeile("App bewerten", symbol: "star.fill")
+                    }
+                } header: {
+                    Text("Gefällt dir die App?")
+                } footer: {
+                    Text("Eine Empfehlung oder Bewertung hilft, dass mehr Menschen im Rollstuhl die App finden. Danke!")
                 }
                 Section("Datenquellen") {
                     Link("© OpenStreetMap-Mitwirkende", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
-                    Text("Restaurant-Daten teilweise live aus OpenStreetMap/Wheelmap (Community-Daten, nicht persönlich geprüft). Alle Angaben ohne Gewähr – im Zweifel vor dem Besuch telefonisch gegenprüfen.")
+                    Text("Restaurants, Toiletten, Parkplätze und Hotels stammen zum großen Teil aus OpenStreetMap/Wheelmap (Community-Daten, nicht persönlich geprüft). Alle Angaben ohne Gewähr – im Zweifel vor dem Besuch telefonisch gegenprüfen.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Bewertungen & Vorschläge") {
@@ -47,6 +63,15 @@ struct InfoView: View {
                 }
             }
             .navigationTitle("Info")
+        }
+    }
+
+    /// Listenzeile mit Symbol und „öffnet extern"-Pfeil (wie in Blase & Darm).
+    private func zeile(_ text: String, symbol: String) -> some View {
+        HStack {
+            Label(text, systemImage: symbol)
+            Spacer()
+            Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.tertiary)
         }
     }
 }

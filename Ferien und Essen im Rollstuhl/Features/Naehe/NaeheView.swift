@@ -426,6 +426,7 @@ enum AppleKarten {
     static func oeffnen(_ ort: BarriereOrt) {
         let item = MKMapItem(placemark: .init(coordinate: ort.koordinate))
         item.name = ort.name
+        Nutzmomente.shared.zaehlen()                  // Route gestartet = App hat geholfen
         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
     }
 }

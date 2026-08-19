@@ -51,6 +51,7 @@ struct RestaurantDetailView: View {
         }
         .navigationTitle(restaurant.name)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { Nutzmomente.shared.zaehlen() }   // Detail geöffnet = App hat geholfen
     }
 
     private func text(wc: WCStatus) -> String {

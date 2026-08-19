@@ -31,6 +31,13 @@ enum AppConfig {
     /// TODO: ggf. auf eine dedizierte Support-Adresse ändern.
     nonisolated static let kontaktEmail = "b@jorat.de"
 
+    // MARK: App Store (Empfehlen & Bewerten)
+    nonisolated static let appStoreID = "6799751232"
+    nonisolated static let appStoreURL = URL(string: "https://apps.apple.com/de/app/barrierefrei-unterwegs/id6799751232")!
+    /// Springt direkt ins Bewertungsformular (requestReview ist von Apple gedrosselt).
+    nonisolated static let bewertenURL = URL(string: "https://apps.apple.com/app/id6799751232?action=write-review")!
+    nonisolated static let empfehlungsText = "Barrierefrei unterwegs – die App für barrierefreie Restaurants, Unterkünfte, Toiletten und Parkplätze. Kostenlos für iPhone & iPad:"
+
     /// Umwegfaktor & Tempo für Fahrzeit-Schätzung (wie auf der Website)
     nonisolated static let umwegfaktor = 1.3
     nonisolated static let durchschnittKmh = 90.0
