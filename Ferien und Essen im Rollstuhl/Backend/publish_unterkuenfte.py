@@ -46,7 +46,26 @@ def osm_hotels_liste(kuratiert: list[dict]) -> list[dict]:
 
 
 def main(push: bool = True) -> int:
+    # Vorher fehlende Koordinaten nachziehen (robuster als der Erstversuch im Agenten),
+    # damit neue Einträge nicht ohne Kartenpunkt/Fahrzeit in den Feed gehen.
+    try:
+        import sqlite3, geokodiere_nachlauf
+        con = sqlite3.connect(baue_webseite.DB_PATH)
+        geokodiere_nachlauf.nachlauf(con, maximal=60)
+        con.close()
+    except Exception as e:  # noqa: BLE001
+        print(f"Geocoding-Nachlauf übersprungen: {e}", flush=True)
     kuratiert = baue_webseite.lade_inserate()
+    # App-Feed bereinigen: Übersichts-/Suchseiten und Score-0-Einträge (Titel = URL) sind
+    # keine Unterkünfte. Das Website-Logbuch (eigener Build) zeigt sie weiterhin.
+    try:
+        import geokodiere_nachlauf as gn
+        vorher = len(kuratiert)
+        kuratiert = [u for u in kuratiert
+                     if (int(u.get("score") or 0) >= 1 or u.get("geeignet")) and not gn.ist_muell(u.get("titel"))]
+        print(f"App-Feed: {vorher - len(kuratiert)} Übersichts-/Müll-Einträge ausgelassen", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"Feed-Filter übersprungen: {e}", flush=True)
     neu = osm_hotels_liste(kuratiert)
     merged = kuratiert + neu
     ziel = os.path.join(REPO, "unterkuenfte.json")
