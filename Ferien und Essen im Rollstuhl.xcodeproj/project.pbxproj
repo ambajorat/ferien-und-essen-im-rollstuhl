@@ -86,9 +86,10 @@
 				};
 			};
 			buildConfigurationList = 5EA3592B3023FAA000AFF62C /* Build configuration list for PBXProject "Ferien und Essen im Rollstuhl" */;
-			developmentRegion = en;
+			developmentRegion = de;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				de,
 				en,
 				Base,
 			);

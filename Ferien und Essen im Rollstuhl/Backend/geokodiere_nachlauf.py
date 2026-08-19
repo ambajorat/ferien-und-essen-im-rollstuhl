@@ -32,7 +32,7 @@ LAND_NAME = {"dk": "Dänemark", "nl": "Niederlande", "it": "Italien", "at": "Ös
              "es": "Spanien", "pl": "Polen", "hr": "Kroatien", "se": "Schweden", "no": "Norwegen", "cz": "Tschechien", "de": "Deutschland"}
 
 
-MUELL = re.compile(r"übersicht|suchergebnis|kein konkretes|keine konkrete|mehrere objekte|kategorie|filterseite|suchfilter|^https?://", re.I)
+MUELL = re.compile(r"übersicht|suchergebnis|sammelseite|informationsseite|kein konkretes|keine konkrete|mehrere objekte|diverse|kategorie|filterseite|suchfilter|allgemein, kein|^https?://", re.I)
 
 
 def ist_muell(titel: str) -> bool:
