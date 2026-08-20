@@ -1,0 +1,7 @@
+package de.bajorat.barrierefreiunterwegs.data
+
+/* Supabase-anon-Keys (öffentlich; Schreibrechte regelt RLS – identisch zur iOS-App). */
+object BuildKeys {
+    const val RESTAURANTS_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtrYmt3c3FidmpsaGlncGVyeWdpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMjk0NDgsImV4cCI6MjA5OTcwNTQ0OH0.WDRom8mUmjvUyOZLRUOlnwz2rsk57aq4Baojtwf_Q2U"
+    const val FERIEN_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ0aW91ZHNpY2J6bGhtd2R4ZHR6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMTM2MTIsImV4cCI6MjA5OTY4OTYxMn0.6nc3vZ7qkYiaUBjumUPW1b9gmkTyLMCx2JICvrbedgc"
+}

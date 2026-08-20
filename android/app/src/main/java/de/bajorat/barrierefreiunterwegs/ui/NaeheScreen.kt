@@ -1,0 +1,135 @@
+package de.bajorat.barrierefreiunterwegs.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Accessible
+import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.material.icons.filled.LocalParking
+import androidx.compose.material.icons.filled.Wc
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.bajorat.barrierefreiunterwegs.data.*
+import kotlinx.coroutines.launch
+
+/* In der Nähe: Toiletten, Behindertenparkplätze, Hotels im Umkreis (Feed, lokal gefiltert). */
+@Composable
+fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Double>?) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var adresse by rememberSaveable { mutableStateOf("") }
+    var sucht by remember { mutableStateOf(false) }
+    var zentrum by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var art by rememberSaveable { mutableStateOf("alle") }
+    var radius by rememberSaveable { mutableIntStateOf(5000) }
+    var suchtext by rememberSaveable { mutableStateOf("") }
+    var zeigeKarte by rememberSaveable { mutableStateOf(false) }
+    var orte by remember { mutableStateOf<List<BarriereOrt>>(emptyList()) }
+
+    suspend fun laden(um: Pair<Double, Double>) {
+        val treffer = feeds.orte().filter { haversineM(um.first, um.second, it.lat, it.lon) <= radius }
+        zentrum = um
+        orte = treffer
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Text("In der Nähe", fontSize = 28.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(vertical = 12.dp))
+        OrtSuchFeld(adresse, { adresse = it }, "Adresse oder Ort", sucht,
+            onSuchen = { scope.launch { sucht = true; geocode(context, adresse)?.let { laden(it) }; sucht = false } },
+            onStandort = { scope.launch { sucht = true; onStandortAnfordern()?.let { laden(it) }; sucht = false } })
+        Spacer(Modifier.height(8.dp))
+        ChipZeile {
+            listOf("alle" to "Alle", "toilette" to "Toiletten", "parkplatz" to "Parkplätze", "hotel" to "Hotels")
+                .forEach { (wert, label) ->
+                    FilterChip(selected = art == wert, onClick = { art = wert }, label = { Text(label) })
+                }
+            listOf(1000 to "1 km", 2000 to "2 km", 5000 to "5 km").forEach { (m, label) ->
+                FilterChip(selected = radius == m,
+                    onClick = { radius = m; zentrum?.let { z -> scope.launch { laden(z) } } },
+                    label = { Text(label) })
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        AnsichtUmschalter(zeigeKarte) { zeigeKarte = it }
+        Spacer(Modifier.height(8.dp))
+
+        val z = zentrum
+        val gefiltert = orte
+            .filter { art == "alle" || it.art == art }
+            .filter {
+                suchtext.isBlank() || it.name.contains(suchtext, true)
+                    || it.details.any { d -> d.contains(suchtext, true) }
+            }
+            .sortedBy { o -> z?.let { haversineM(it.first, it.second, o.lat, o.lon) } ?: 0.0 }
+
+        if (z == null) {
+            LeerHinweis("Barrierefreie Orte finden",
+                "Toiletten, Behindertenparkplätze und Hotels in der Nähe. Tippe auf den Standort-Pfeil oder gib eine Adresse ein.")
+        } else if (zeigeKarte) {
+            OsmKarte(gefiltert.map { KartenPunkt(it.lat, it.lon, it.name, it.eignung == "barrierefrei") },
+                z.first, z.second, zoom = 14.5)
+        } else {
+            BestandSucheFeld(suchtext) { suchtext = it }
+            val n = orte.count { it.art == "toilette" } to orte.count { it.art == "parkplatz" }
+            Text("${n.first} Toiletten · ${n.second} Parkplätze · ${orte.count { it.art == "hotel" }} Hotels im Umkreis",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                modifier = Modifier.padding(vertical = 6.dp))
+            LazyColumn {
+                items(gefiltert, key = { it.id }) { o ->
+                    OrtZeile(o, z)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                if (gefiltert.isEmpty()) item {
+                    Text("Keine Einträge im Umkreis gefunden – OpenStreetMap kennt hier (noch) keine.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OrtZeile(o: BarriereOrt, zentrum: Pair<Double, Double>) {
+    val ctx = LocalContext.current
+    val farbe = when (o.eignung) { "barrierefrei" -> Gruen; "eingeschraenkt" -> Orange; else -> Grau }
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(38.dp).background(farbe.copy(alpha = .15f), CircleShape), Alignment.Center) {
+            Icon(when (o.art) {
+                "toilette" -> Icons.Filled.Wc
+                "parkplatz" -> Icons.Filled.LocalParking
+                else -> Icons.Filled.Hotel
+            }, o.art, tint = farbe, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(o.name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (o.eignung == "eingeschraenkt") "eingeschränkt" else o.eignung,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                Text(entfernungText(haversineM(zentrum.first, zentrum.second, o.lat, o.lon)),
+                    color = appAkzent(), fontSize = 13.sp)
+            }
+            if (o.kennzeichnungen.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                o.kennzeichnungen.take(3).forEach { KennzeichnungChip(it) }
+            }
+            if (o.details.isNotEmpty())
+                Text(o.details.joinToString(" · "), fontSize = 12.sp, maxLines = 2,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        IconButton(onClick = { Standort.route(ctx, o.lat, o.lon, o.name) }) {
+            Icon(Icons.AutoMirrored.Filled.DirectionsWalk, "Route zu ${o.name}", tint = appAkzent())
+        }
+    }
+}
