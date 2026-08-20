@@ -98,17 +98,32 @@ def overpass(iso, cell, use_cache, ttl_h):
             return els
     bbox = COUNTRY_BBOX[iso]
     kacheln = list(_tiles(bbox, cell))
-    nach_id, fehler = {}, 0
+    tile_dir = CACHE_DIR / "kacheln"
+    tile_dir.mkdir(parents=True, exist_ok=True)
+    nach_id, fehler, ersetzt = {}, 0, 0
     for i, (s, w, n, o) in enumerate(kacheln, 1):
+        tf = tile_dir / f"{iso}-{s}-{w}.json"
         try:
-            for el in _fetch_tile(s, w, n, o):
-                nach_id[f"{el['type']}/{el['id']}"] = el
+            els_k = _fetch_tile(s, w, n, o)
+            tf.write_text(json.dumps(els_k))          # Kachel-Cache aktualisieren
         except Exception as e:
-            fehler += 1
-            print(f"   {iso} Kachel {i}/{len(kacheln)} fehlgeschlagen: {e}", flush=True)
+            # Carry-Forward: letzter guter Stand DIESER Kachel statt Loch im Feed
+            # (Ursache des 17.8.-Ausfalls: Hamburg-Kachel weg, Größenschutz griff nicht).
+            if tf.exists():
+                els_k = json.loads(tf.read_text())
+                ersetzt += 1
+                print(f"   {iso} Kachel {i}/{len(kacheln)}: {e} -> alter Stand ({len(els_k)})", flush=True)
+            else:
+                els_k = []
+                fehler += 1
+                print(f"   {iso} Kachel {i}/{len(kacheln)} FEHLT (kein Cache): {e}", flush=True)
+        for el in els_k:
+            nach_id[f"{el['type']}/{el['id']}"] = el
         if i % 10 == 0:
             print(f"   {iso}: {i}/{len(kacheln)} Kacheln, bisher {len(nach_id)} Objekte", flush=True)
         time.sleep(0.7)
+    if ersetzt:
+        print(f"   {iso}: {ersetzt} Kacheln aus Kachel-Cache übernommen", flush=True)
     els = list(nach_id.values())
     if fehler == 0:
         CACHE_DIR.mkdir(exist_ok=True)
