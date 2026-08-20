@@ -138,3 +138,20 @@ fun OsmKarte(punkte: List<KartenPunkt>, zentrumLat: Double, zentrumLon: Double, 
         },
     )
 }
+
+/** Menü-Chip wie iOS FilterMenuChip: Chip öffnet ein Auswahlmenü. */
+@Composable
+fun MenuChip(text: String, aktiv: Boolean, eintraege: List<Pair<String, () -> Unit>>) {
+    var offen by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(selected = aktiv, onClick = { offen = true },
+            label = { Text(text) },
+            trailingIcon = { Text("▾", fontSize = 11.sp) })
+        DropdownMenu(expanded = offen, onDismissRequest = { offen = false }) {
+            eintraege.forEach { (label, aktion) ->
+                DropdownMenuItem(text = { Text(label) },
+                    onClick = { aktion(); offen = false })
+            }
+        }
+    }
+}

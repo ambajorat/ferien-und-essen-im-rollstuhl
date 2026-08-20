@@ -30,6 +30,9 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
     var schwelle by rememberSaveable { mutableIntStateOf(0) }
     var nurGeeignete by rememberSaveable { mutableStateOf(true) }
     var nurHaustier by rememberSaveable { mutableStateOf(false) }
+    var typ by rememberSaveable { mutableStateOf("") }               // "" = alle
+    var minPersonen by rememberSaveable { mutableIntStateOf(0) }
+    var maxFahrzeitMin by rememberSaveable { mutableIntStateOf(0) }  // 0 = aus
     var suchtext by rememberSaveable { mutableStateOf("") }
     var alle by remember { mutableStateOf<List<Unterkunft>>(emptyList()) }
     var detail by remember { mutableStateOf<Unterkunft?>(null) }
@@ -64,6 +67,16 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
         ScoreFilterChips(schwelle) { schwelle = it }
         Spacer(Modifier.height(6.dp))
         ChipZeile {
+            MenuChip(if (typ.isEmpty()) "Typ" else typLabel(typ), typ.isNotEmpty(), listOf(
+                "Alle Typen" to { typ = "" },
+                "Ferienhäuser" to { typ = "ferienhaus" },
+                "Ferienwohnungen" to { typ = "ferienwohnung" },
+                "Hotels" to { typ = "hotel" },
+                "Sonstiges" to { typ = "sonstiges" }))
+            MenuChip(if (minPersonen == 0) "Personen" else "$minPersonen+ Pers.", minPersonen != 0,
+                listOf("egal" to { minPersonen = 0 }) + listOf(2, 4, 6, 8).map { n -> "$n+ Personen" to { minPersonen = n } })
+            MenuChip(if (maxFahrzeitMin == 0) "Fahrzeit" else "≤ ${maxFahrzeitMin / 60} h", maxFahrzeitMin != 0,
+                listOf("egal" to { maxFahrzeitMin = 0 }) + listOf(2, 3, 4, 6).map { h -> "≤ $h h" to { maxFahrzeitMin = h * 60 } })
             FilterChip(selected = nurGeeignete, onClick = { nurGeeignete = !nurGeeignete },
                 label = { Text("Geeignet") })
             FilterChip(selected = nurHaustier, onClick = { nurHaustier = !nurHaustier },
@@ -77,6 +90,13 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
             .filter { !nurGeeignete || it.geeignet }
             .filter { schwelle == 0 || (it.score ?: 0.0) >= schwelle }
             .filter { !nurHaustier || it.haustier == "ja" }
+            .filter { typ.isEmpty() || it.typ == typ }
+            // Unbekannte Personenzahl nicht wegfiltern (wie iOS – sonst verschwinden ~84 %)
+            .filter { minPersonen == 0 || (it.personen_max ?: 0) == 0 || (it.personen_max ?: 0) >= minPersonen }
+            .filter { u ->
+                maxFahrzeitMin == 0 ||
+                    (bezug?.let { u.fahrzeitMinuten(it.first, it.second) } ?: Int.MAX_VALUE) <= maxFahrzeitMin
+            }
             .filter {
                 suchtext.isBlank() || it.titel.contains(suchtext, true)
                     || (it.region ?: "").contains(suchtext, true)
@@ -118,6 +138,11 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
             dismissButton = { TextButton(onClick = { detail = null }) { Text("Schließen") } },
         )
     }
+}
+
+private fun typLabel(t: String) = when (t) {
+    "ferienhaus" -> "Ferienhäuser"; "ferienwohnung" -> "Ferienwohnungen"
+    "hotel" -> "Hotels"; else -> "Sonstiges"
 }
 
 @Composable
