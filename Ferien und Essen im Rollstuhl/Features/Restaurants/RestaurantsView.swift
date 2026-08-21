@@ -33,7 +33,15 @@ final class RestaurantsModel {
             }
         }
 
+        // Merkliste: gespeicherte Einträge (auch aus anderen Städten), unabhängig
+        // vom geladenen Umkreis – nur die Volltextsuche greift zusätzlich.
         let q = suchtext.trimmingCharacters(in: .whitespaces)
+        if nurGemerkte {
+            return sortiere(Merkliste.shared.restaurants.filter { r in
+                q.isEmpty || r.name.localizedCaseInsensitiveContains(q)
+                    || (r.district ?? "").localizedCaseInsensitiveContains(q)
+            })
+        }
         // Suche geht über den ganzen geladenen Bestand – Punkte- und Entfernungs-
         // Filter werden dann ignoriert, damit man einen Eintrag immer findet.
         if !q.isEmpty {
@@ -58,6 +66,8 @@ final class RestaurantsModel {
     var osmErgaenzen = true
     /// Optional auch Restaurants ohne Rollstuhl-Tag (Zustand „unbekannt") zeigen.
     var zeigeUngepruefte = false
+    /// Nur die Merkliste zeigen (gespeicherte Restaurants, ortsunabhängig).
+    var nurGemerkte = false
     var istHamburg: Bool { stadt.lowercased().contains("hamburg") }
 
     /// Hamburg-Kartenausschnitt (fest, spart die Nominatim-Anfrage).
@@ -206,6 +216,9 @@ struct RestaurantsView: View {
                 }
                 ScoreFilter(schwelle: $model.scoreSchwelle)
                 ChipZeile {
+                    if !Merkliste.shared.restaurants.isEmpty || model.nurGemerkte {
+                        FilterToggleChip(symbol: "heart", text: "Gemerkt", an: $model.nurGemerkte)
+                    }
                     if location.standort != nil {
                         UmkreisChip(maxMeter: $model.maxEntfernungMeter)
                     }
@@ -317,10 +330,19 @@ struct RestaurantsView: View {
                                 Label(dist, systemImage: "location.fill")
                                     .foregroundStyle(Theme.akzent)
                             }
+                            // „jetzt geöffnet/geschlossen" – nur wenn Öffnungszeiten auswertbar sind.
+                            if let offen = r.offenJetzt {
+                                Text(offen ? "geöffnet" : "geschlossen")
+                                    .foregroundStyle(offen ? .green : .orange)
+                            }
                         }
                         .font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: Theme.Abstand.s)
+                    if Merkliste.shared.istGemerkt(r) {
+                        Image(systemName: "heart.fill").foregroundStyle(.red).font(.caption)
+                            .accessibilityLabel("Auf der Merkliste")
+                    }
                     Circle().fill(r.score == nil ? .gray : (r.istGruen ? .green : .red)).frame(width: 10)
                         .accessibilityLabel(r.score == nil ? "Barrierefreiheit unbekannt"
                             : (r.istGruen ? "Toilette barrierefrei oder eingeschränkt" : "Toilette nicht erreichbar oder unbekannt"))

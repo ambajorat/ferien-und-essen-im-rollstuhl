@@ -14,6 +14,7 @@ final class FerienhaeuserModel {
     var typ: String?             // haus | wohnung | hotel
     var minPersonen = 0
     var nurHaustier = false
+    var nurGemerkte = false      // Merkliste (gespeicherte Unterkünfte)
     var nurGeeignet = true       // Kern der App: standardmäßig nur rollstuhlgeeignete
     var maxFahrzeitMinuten = 0   // 0 = aus
 
@@ -56,6 +57,14 @@ final class FerienhaeuserModel {
         }
 
         let q = suchtext.trimmingCharacters(in: .whitespaces)
+        // Merkliste: gespeicherte Unterkünfte, ohne weitere Filter (nur Suche).
+        if nurGemerkte {
+            let m = Merkliste.shared
+            return sortiere(alle.filter { u in
+                m.istGemerkt(u) && (q.isEmpty || u.titel.localizedCaseInsensitiveContains(q)
+                                    || (u.region ?? "").localizedCaseInsensitiveContains(q))
+            })
+        }
         // Suche geht über den ganzen Bestand – die übrigen Filter (Geeignet, Punkte,
         // Typ, Personen, Fahrzeit …) werden dann ignoriert, damit man immer findet.
         if !q.isEmpty {
@@ -239,6 +248,9 @@ struct FerienhaeuserView: View {
 
     private var filterZeile: some View {
         ChipZeile {
+            if !Merkliste.shared.unterkuenfte.isEmpty || model.nurGemerkte {
+                FilterToggleChip(symbol: "heart", text: "Gemerkt", an: $model.nurGemerkte)
+            }
             FilterMenuChip(symbol: "house",
                            text: model.typ.map { typLabel($0) } ?? "Typ",
                            aktiv: model.typ != nil) {
@@ -369,6 +381,10 @@ struct UnterkunftZeile: View {
                     }
                     if let p = u.personen { Label("\(p)", systemImage: "person.2") }
                     if u.hundErlaubt == true { Image(systemName: "pawprint") }
+                    if Merkliste.shared.istGemerkt(u) {
+                        Image(systemName: "heart.fill").foregroundStyle(.red)
+                            .accessibilityLabel("Auf der Merkliste")
+                    }
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
             }

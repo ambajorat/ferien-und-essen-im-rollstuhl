@@ -55,8 +55,13 @@ struct Restaurant: Identifiable, Codable, Hashable {
     var score: Double?
     var notiz: String?
     var adresse: String?
+    /// Rohe OSM-`opening_hours` (nur Feed-Einträge); lesbar via `Oeffnungszeiten`.
+    var oeffnungszeiten: String?
 
     var koordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lon) }
+
+    /// Gerade geöffnet? nil ohne (auswertbare) Öffnungszeit.
+    var offenJetzt: Bool? { oeffnungszeiten.flatMap { Oeffnungszeiten.offen($0) } }
 
     /// Luftlinie zum aktuellen Standort in Metern (nil ohne Standort).
     func entfernungMeter(von standort: CLLocation?) -> CLLocationDistance? {

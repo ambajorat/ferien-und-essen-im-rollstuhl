@@ -48,6 +48,10 @@ struct UnterkunftDetailView: View {
                     Link("Zum Angebot", destination: url)
                 }
             }
+            // Foto-/Detail-Belege wie bei Restaurants (gleiche Tabelle, Schlüssel mit
+            // „unterkunft:"-Präfix – so bleibt der OSM-Push auf Restaurants beschränkt).
+            BelegeSection(art: .unterkunft, key: "unterkunft:\(unterkunft.url)", name: unterkunft.titel)
+
             BewertungenSection(
                 supabase: .ferien,
                 keySpalte: "unterkunft_key",
@@ -57,6 +61,13 @@ struct UnterkunftDetailView: View {
         }
         .navigationTitle(unterkunft.titel)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                MerkenButton(gemerkt: Merkliste.shared.istGemerkt(unterkunft)) {
+                    Merkliste.shared.umschalten(unterkunft)
+                }
+            }
+        }
         .onAppear { Nutzmomente.shared.zaehlen() }   // Detail geöffnet = App hat geholfen
     }
 }

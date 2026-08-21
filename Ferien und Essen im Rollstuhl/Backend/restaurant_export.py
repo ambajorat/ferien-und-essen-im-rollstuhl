@@ -183,6 +183,11 @@ def _restaurant(el):
         r["score"] = score
     if adresse:
         r["adresse"] = adresse
+    # Öffnungszeiten roh (OSM opening_hours) – die App macht sie lesbar und
+    # zeigt „jetzt geöffnet" (Oeffnungszeiten.swift), wie im Nähe-Tab.
+    oz = (tags.get("opening_hours") or "").strip()
+    if oz and len(oz) <= 200:
+        r["oeffnungszeiten"] = oz
     return r
 
 

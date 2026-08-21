@@ -4,8 +4,9 @@ import PhotosUI
 /// Nutzer schlägt ein Barrierefreiheits-Detail zu einem bestehenden Restaurant vor
 /// – optional mit Fotos als Nachweis. Landet in Tabelle "belege" (freigegeben = false).
 struct DetailVorschlagSheet: View {
-    let restaurantKey: String
-    let restaurantName: String
+    var art: BelegArt = .restaurant
+    let key: String
+    let name: String
 
     @Environment(\.dismiss) private var dismiss
     @State private var kategorie = "zugang"
@@ -18,12 +19,7 @@ struct DetailVorschlagSheet: View {
     @State private var danke = false
     @State private var fehler: String?
 
-    private let kategorien: [(schluessel: String, label: String, symbol: String)] = [
-        ("zugang", "Zugang / Eingang", "figure.roll"),
-        ("wc", "Barrierefreies WC", "toilet"),
-        ("platz", "Platz / Rangieren", "arrow.up.left.and.arrow.down.right"),
-        ("sonstiges", "Sonstiges", "text.bubble"),
-    ]
+    private var kategorien: [(schluessel: String, label: String, symbol: String)] { art.kategorien }
 
     var body: some View {
         NavigationStack {
@@ -32,7 +28,9 @@ struct DetailVorschlagSheet: View {
                     Picker("Detail", selection: $kategorie) {
                         ForEach(kategorien, id: \.schluessel) { Text($0.label).tag($0.schluessel) }
                     }
-                    TextField("Beschreibung (z. B. „Rampe am Seiteneingang, WC im Erdgeschoss“)",
+                    TextField(art == .restaurant
+                              ? "Beschreibung (z. B. „Rampe am Seiteneingang, WC im Erdgeschoss“)"
+                              : "Beschreibung (z. B. „Dusche befahrbar, Türen 90 cm, Rampe zur Terrasse“)",
                               text: $text, axis: .vertical)
                         .lineLimit(2...5)
                 }
@@ -61,10 +59,12 @@ struct DetailVorschlagSheet: View {
                     Text("Bitte nur eigene Fotos ohne erkennbare Personen. Max. 4 Bilder.")
                 }
 
-                Section {
-                    Toggle("An OpenStreetMap übermitteln", isOn: $osmFreigabe)
-                } footer: {
-                    Text("Nur die Barrierefreiheits-Angabe (kein Foto, kein Name) darf – nach Prüfung – anonym zu OpenStreetMap beitragen (ODbL). So hilft dein Hinweis auch anderen Karten-Apps.")
+                if art == .restaurant {   // OSM-Rückspielung gibt es nur für Restaurants
+                    Section {
+                        Toggle("An OpenStreetMap übermitteln", isOn: $osmFreigabe)
+                    } footer: {
+                        Text("Nur die Barrierefreiheits-Angabe (kein Foto, kein Name) darf – nach Prüfung – anonym zu OpenStreetMap beitragen (ODbL). So hilft dein Hinweis auch anderen Karten-Apps.")
+                    }
                 }
 
                 Section {
@@ -86,7 +86,7 @@ struct DetailVorschlagSheet: View {
             .alert("Danke!", isPresented: $danke) {
                 Button("OK") { dismiss() }
             } message: {
-                Text("Dein Beitrag zu „\(restaurantName)“ wurde eingereicht und wird geprüft.")
+                Text("Dein Beitrag zu „\(name)“ wurde eingereicht und wird geprüft.")
             }
             .alert("Fehler", isPresented: .constant(fehler != nil)) {
                 Button("OK") { fehler = nil }
@@ -117,7 +117,7 @@ struct DetailVorschlagSheet: View {
                 urls.append(url.absoluteString)
             }
             let neu = NeuerBeleg(
-                restaurant_key: restaurantKey,
+                restaurant_key: key,
                 kategorie: kategorie,
                 text: text.nilWennLeer,
                 foto_urls: urls.isEmpty ? nil : urls,

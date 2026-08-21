@@ -1,10 +1,34 @@
 import SwiftUI
 
+/// Wofür ein Beleg eingereicht wird – bestimmt Kategorien und Texte.
+enum BelegArt {
+    case restaurant, unterkunft
+
+    var kategorien: [(schluessel: String, label: String, symbol: String)] {
+        switch self {
+        case .restaurant: [
+            ("zugang", "Zugang / Eingang", "figure.roll"),
+            ("wc", "Barrierefreies WC", "toilet"),
+            ("platz", "Platz / Rangieren", "arrow.up.left.and.arrow.down.right"),
+            ("sonstiges", "Sonstiges", "text.bubble")]
+        case .unterkunft: [
+            ("zugang", "Zugang / Wege", "figure.roll"),
+            ("bad", "Bad & Dusche", "shower"),
+            ("innen", "Innenräume / Türbreiten", "door.left.hand.open"),
+            ("sonstiges", "Sonstiges", "text.bubble")]
+        }
+    }
+    func label(_ k: String) -> String { kategorien.first { $0.schluessel == k }?.label ?? "Hinweis" }
+    func symbol(_ k: String) -> String { kategorien.first { $0.schluessel == k }?.symbol ?? "text.bubble" }
+}
+
 /// Zeigt freigegebene Nutzer-Belege (Detail-Angaben + Fotos) zu einem Restaurant
-/// und bietet den Button zum Einreichen eines neuen Belegs.
+/// oder einer Unterkunft und bietet den Button zum Einreichen eines neuen Belegs.
+/// Beide nutzen dieselbe Supabase-Tabelle `belege` (Unterkünfte mit Schlüssel-Präfix).
 struct BelegeSection: View {
-    let restaurantKey: String
-    let restaurantName: String
+    var art: BelegArt = .restaurant
+    let key: String
+    let name: String
 
     @State private var belege: [Beleg] = []
     @State private var zeigeSheet = false
@@ -15,7 +39,7 @@ struct BelegeSection: View {
             ForEach(belege) { b in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Label(label(b.kategorie), systemImage: symbol(b.kategorie))
+                        Label(art.label(b.kategorie), systemImage: art.symbol(b.kategorie))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Theme.akzent)
                         Spacer()
@@ -58,7 +82,7 @@ struct BelegeSection: View {
         }
         .task { await laden() }
         .sheet(isPresented: $zeigeSheet, onDismiss: { Task { await laden() } }) {
-            DetailVorschlagSheet(restaurantKey: restaurantKey, restaurantName: restaurantName)
+            DetailVorschlagSheet(art: art, key: key, name: name)
         }
         .sheet(item: $grossesBild) { u in
             NavigationStack {
@@ -85,24 +109,7 @@ struct BelegeSection: View {
     }
 
     private func laden() async {
-        belege = (try? await SupabaseService.restaurants.belege(restaurantKey: restaurantKey)) ?? []
-    }
-
-    private func label(_ k: String) -> String {
-        switch k {
-        case "zugang": "Zugang / Eingang"
-        case "wc": "Barrierefreies WC"
-        case "platz": "Platz / Rangieren"
-        default: "Hinweis"
-        }
-    }
-    private func symbol(_ k: String) -> String {
-        switch k {
-        case "zugang": "figure.roll"
-        case "wc": "toilet"
-        case "platz": "arrow.up.left.and.arrow.down.right"
-        default: "text.bubble"
-        }
+        belege = (try? await SupabaseService.restaurants.belege(restaurantKey: key)) ?? []
     }
 }
 

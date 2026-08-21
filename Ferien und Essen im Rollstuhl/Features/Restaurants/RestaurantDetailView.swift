@@ -26,6 +26,16 @@ struct RestaurantDetailView: View {
                 LabeledContent("Platz zum Rangieren",
                                value: restaurant.platz == true ? "ja" : restaurant.platz == false ? "nein" : "unbekannt")
             }
+            if let oz = restaurant.oeffnungszeiten {
+                Section("Öffnungszeiten") {
+                    if let offen = restaurant.offenJetzt {
+                        Label(offen ? "Jetzt geöffnet" : "Jetzt geschlossen",
+                              systemImage: offen ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundStyle(offen ? .green : .orange)
+                    }
+                    Text(Oeffnungszeiten.lesbar(oz))
+                }
+            }
             Section {
                 Button("In Karten öffnen", systemImage: "arrow.triangle.turn.up.right.diamond") {
                     let item: MKMapItem
@@ -40,7 +50,7 @@ struct RestaurantDetailView: View {
                     item.openInMaps()
                 }
             }
-            BelegeSection(restaurantKey: restaurant.id, restaurantName: restaurant.name)
+            BelegeSection(key: restaurant.id, name: restaurant.name)
 
             BewertungenSection(
                 supabase: .restaurants,
@@ -51,6 +61,13 @@ struct RestaurantDetailView: View {
         }
         .navigationTitle(restaurant.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                MerkenButton(gemerkt: Merkliste.shared.istGemerkt(restaurant)) {
+                    Merkliste.shared.umschalten(restaurant)
+                }
+            }
+        }
         .onAppear { Nutzmomente.shared.zaehlen() }   // Detail geöffnet = App hat geholfen
     }
 
