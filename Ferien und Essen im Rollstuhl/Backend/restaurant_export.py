@@ -38,6 +38,7 @@ COUNTRY_BBOX = {
     "CH": (45.8, 5.9, 47.9, 10.5),
 }
 CELL = 1.0
+FEHLENDE_KACHELN = []   # Boxen ohne jeden Stand (weder Overpass noch Kachel-Cache)
 CACHE_TTL_H = 24 * 8   # etwas mehr als eine Woche (wöchentlicher Lauf)
 
 
@@ -101,6 +102,7 @@ def overpass(iso, cell, use_cache, ttl_h):
     tile_dir = CACHE_DIR / "kacheln"
     tile_dir.mkdir(parents=True, exist_ok=True)
     nach_id, fehler, ersetzt = {}, 0, 0
+    fehlend = []
     for i, (s, w, n, o) in enumerate(kacheln, 1):
         tf = tile_dir / f"{iso}-{s}-{w}.json"
         try:
@@ -116,6 +118,7 @@ def overpass(iso, cell, use_cache, ttl_h):
             else:
                 els_k = []
                 fehler += 1
+                fehlend.append((s, w, n, o))
                 print(f"   {iso} Kachel {i}/{len(kacheln)} FEHLT (kein Cache): {e}", flush=True)
         for el in els_k:
             nach_id[f"{el['type']}/{el['id']}"] = el
@@ -134,6 +137,7 @@ def overpass(iso, cell, use_cache, ttl_h):
             print(f"   {iso}: alle Kacheln fehlgeschlagen → veralteter Cache ({len(alt)})", flush=True)
             return alt
     print(f"   {iso}: {len(els)} Objekte ({fehler} Kachel-Fehler)", flush=True)
+    FEHLENDE_KACHELN.extend(fehlend)
     return els
 
 
@@ -201,6 +205,7 @@ def main():
     ap.add_argument("--cell-grad", type=float, default=CELL)
     ap.add_argument("--no-cache", action="store_true")
     ap.add_argument("--cache-ttl-hours", type=float, default=CACHE_TTL_H)
+    ap.add_argument("--vorher", help="zuletzt publizierter Feed: füllt Kacheln ohne jeden Stand auf")
     args = ap.parse_args()
     laender = [x.strip().upper() for x in args.laender.split(",") if x.strip()]
 
@@ -213,6 +218,17 @@ def main():
                 gesehen.add(r["id"])
                 liste.append(r)
 
+    if args.vorher and FEHLENDE_KACHELN:
+        try:
+            alt = json.loads(Path(args.vorher).read_text(encoding="utf-8"))
+            ids = {x["id"] for x in liste}
+            def in_box(x):
+                return any(s <= x["lat"] <= n and w <= x["lon"] <= o for s, w, n, o in FEHLENDE_KACHELN)
+            nachgefuellt = [x for x in alt if x["id"] not in ids and in_box(x)]
+            liste.extend(nachgefuellt)
+            print(f"   {len(nachgefuellt)} Einträge aus dem letzten Feed für {len(FEHLENDE_KACHELN)} fehlende Kacheln übernommen", flush=True)
+        except Exception as e:
+            print(f"   WARNUNG: --vorher nicht nutzbar: {e}", flush=True)
     OUT.write_text(json.dumps(liste, ensure_ascii=False, separators=(",", ":")))
     mb = OUT.stat().st_size / 1e6
     print(f"\ngeschrieben: {OUT.name}  ({len(liste)} Restaurants, {mb:.1f} MB)")
