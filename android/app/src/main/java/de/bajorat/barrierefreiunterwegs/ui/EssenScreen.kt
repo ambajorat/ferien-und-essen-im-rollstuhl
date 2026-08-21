@@ -67,14 +67,14 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
             modifier = Modifier.padding(vertical = 12.dp))
         OrtSuchFeld(ort, { ort = it }, "Stadt oder Adresse", sucht,
             onSuchen = {
-                scope.launch {
+                scope.sicher(context) {
                     sucht = true
                     geocode(context, ort)?.let { laden(it) }
                     sucht = false
                 }
             },
             onStandort = {
-                scope.launch {
+                scope.sicher(context) {
                     sucht = true
                     onStandortAnfordern()?.let { pos ->
                         ortsname(context, pos.first, pos.second)?.let { ort = it }

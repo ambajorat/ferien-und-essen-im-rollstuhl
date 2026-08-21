@@ -47,8 +47,8 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
         Text("In der Nähe", fontSize = 28.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(vertical = 12.dp))
         OrtSuchFeld(adresse, { adresse = it }, "Adresse oder Ort", sucht,
-            onSuchen = { scope.launch { sucht = true; geocode(context, adresse)?.let { laden(it) }; sucht = false } },
-            onStandort = { scope.launch { sucht = true; onStandortAnfordern()?.let { laden(it) }; sucht = false } })
+            onSuchen = { scope.sicher(context) { sucht = true; geocode(context, adresse)?.let { laden(it) }; sucht = false } },
+            onStandort = { scope.sicher(context) { sucht = true; onStandortAnfordern()?.let { laden(it) }; sucht = false } })
         Spacer(Modifier.height(8.dp))
         ChipZeile {
             listOf("alle" to "Alle", "toilette" to "Toiletten", "parkplatz" to "Parkplätze", "hotel" to "Hotels")
@@ -57,7 +57,7 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
                 }
             listOf(1000 to "1 km", 2000 to "2 km", 5000 to "5 km").forEach { (m, label) ->
                 FilterChip(selected = radius == m,
-                    onClick = { radius = m; zentrum?.let { z -> scope.launch { laden(z) } } },
+                    onClick = { radius = m; zentrum?.let { z -> scope.sicher(context) { laden(z) } } },
                     label = { Text(label) })
             }
         }

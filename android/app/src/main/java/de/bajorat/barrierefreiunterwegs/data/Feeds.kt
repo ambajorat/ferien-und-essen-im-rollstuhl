@@ -5,6 +5,7 @@ import android.location.Geocoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -37,52 +38,58 @@ class Feeds(private val context: Context) {
     @Volatile private var unterkuenfteAlle: List<Unterkunft>? = null
     @Volatile private var orteAlle: List<BarriereOrt>? = null
 
-    private suspend fun lade(url: String, cacheName: String): String? = withContext(Dispatchers.IO) {
+    /** Lädt den Feed in die Cache-Datei (Stream, kein Riesen-String) und liefert die Datei;
+     *  bei Netzfehler die letzte Kopie. Dekodiert wird per Stream direkt aus der Datei –
+     *  spart auf Handys mit kleinem Heap die Hälfte des Speichers (21-MB-Feed!). */
+    private suspend fun ladeDatei(url: String, cacheName: String): File? = withContext(Dispatchers.IO) {
         val cache = File(context.cacheDir, cacheName)
+        val tmp = File(context.cacheDir, "$cacheName.tmp")
         try {
             val conn = URL(url).openConnection() as HttpURLConnection
             conn.connectTimeout = 15000; conn.readTimeout = 60000
             conn.setRequestProperty("Accept-Encoding", "gzip")
             conn.setRequestProperty("User-Agent", "BarrierefreiUnterwegs-Android/1.0")
-            val stream = if (conn.contentEncoding == "gzip")
-                java.util.zip.GZIPInputStream(conn.inputStream) else conn.inputStream
-            val text = stream.bufferedReader().readText()
-            if (conn.responseCode == 200 && text.trimStart().startsWith("[")) {
-                cache.writeText(text)
-                return@withContext text
+            if (conn.responseCode == 200) {
+                val stream = if (conn.contentEncoding == "gzip")
+                    java.util.zip.GZIPInputStream(conn.inputStream) else conn.inputStream
+                stream.use { s -> tmp.outputStream().use { s.copyTo(it) } }
+                // Plausibilität: JSON-Array und nicht winzig → erst dann Cache ersetzen
+                if (tmp.length() > 1000 && tmp.inputStream().use { it.read() } == '['.code) {
+                    tmp.renameTo(cache)
+                    return@withContext cache
+                }
             }
         } catch (_: Exception) { }
-        if (cache.exists()) cache.readText() else null      // Offline-Fallback
+        tmp.delete()
+        if (cache.exists()) cache else null          // Offline-Fallback
     }
+
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    private inline fun <reified T> dekodiere(datei: File): List<T> =
+        datei.inputStream().buffered(1 shl 16).use { json.decodeFromStream<List<T>>(it) }
 
     suspend fun restaurants(): List<Restaurant> {
         restaurantsAlle?.let { return it }
-        val t = lade(AppConfig.RESTAURANTS, "restaurants.json") ?: return emptyList()
-        return withContext(Dispatchers.Default) {
-            json.decodeFromString<List<Restaurant>>(t).also { restaurantsAlle = it }
-        }
+        val f = ladeDatei(AppConfig.RESTAURANTS, "restaurants.json") ?: return emptyList()
+        return withContext(Dispatchers.Default) { dekodiere<Restaurant>(f).also { restaurantsAlle = it } }
     }
 
     suspend fun hamburg(): List<Restaurant> {
         hamburgKuratiert?.let { return it }
-        val t = lade(AppConfig.HAMBURG, "hamburg.json") ?: return emptyList()
-        return json.decodeFromString<List<Restaurant>>(t).also { hamburgKuratiert = it }
+        val f = ladeDatei(AppConfig.HAMBURG, "hamburg.json") ?: return emptyList()
+        return withContext(Dispatchers.Default) { dekodiere<Restaurant>(f).also { hamburgKuratiert = it } }
     }
 
     suspend fun unterkuenfte(): List<Unterkunft> {
         unterkuenfteAlle?.let { return it }
-        val t = lade(AppConfig.UNTERKUENFTE, "unterkuenfte.json") ?: return emptyList()
-        return withContext(Dispatchers.Default) {
-            json.decodeFromString<List<Unterkunft>>(t).also { unterkuenfteAlle = it }
-        }
+        val f = ladeDatei(AppConfig.UNTERKUENFTE, "unterkuenfte.json") ?: return emptyList()
+        return withContext(Dispatchers.Default) { dekodiere<Unterkunft>(f).also { unterkuenfteAlle = it } }
     }
 
     suspend fun orte(): List<BarriereOrt> {
         orteAlle?.let { return it }
-        val t = lade(AppConfig.ORTE, "orte.json") ?: return emptyList()
-        return withContext(Dispatchers.Default) {
-            json.decodeFromString<List<BarriereOrt>>(t).also { orteAlle = it }
-        }
+        val f = ladeDatei(AppConfig.ORTE, "orte.json") ?: return emptyList()
+        return withContext(Dispatchers.Default) { dekodiere<BarriereOrt>(f).also { orteAlle = it } }
     }
 }
 

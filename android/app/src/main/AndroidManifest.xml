@@ -7,7 +7,8 @@
         android:label="Barrierefrei unterwegs"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.BarrierefreiUnterwegs"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:largeHeap="true">
         <activity android:name=".MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|uiMode">
             <intent-filter>

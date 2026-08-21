@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.bajorat.barrierefreiunterwegs.data.*
+import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -155,3 +156,16 @@ fun MenuChip(text: String, aktiv: Boolean, eintraege: List<Pair<String, () -> Un
         }
     }
 }
+
+
+/** Startet eine Aktion, die NIE die App abstürzen lässt – Fehler (auch OutOfMemory)
+ *  landen als kurzer Hinweis. Für Suche/Standort in allen Screens. */
+fun kotlinx.coroutines.CoroutineScope.sicher(context: Context, block: suspend () -> Unit) =
+    launch {
+        try { block() } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.widget.Toast.makeText(context,
+                "Das hat nicht geklappt: ${e.javaClass.simpleName}. Bitte erneut versuchen.",
+                android.widget.Toast.LENGTH_LONG).show()
+        }
+    }

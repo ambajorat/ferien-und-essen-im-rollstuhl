@@ -48,9 +48,9 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
         Text("Ferien im Rollstuhl", fontSize = 28.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(vertical = 12.dp))
         OrtSuchFeld(ziel, { ziel = it }, "Zielort (z. B. Ostsee, Hamburg)", sucht,
-            onSuchen = { scope.launch { sucht = true; zielKoord = geocode(context, ziel); sucht = false } },
+            onSuchen = { scope.sicher(context) { sucht = true; zielKoord = geocode(context, ziel); sucht = false } },
             onStandort = {
-                scope.launch {
+                scope.sicher(context) {
                     sucht = true; ziel = ""; zielKoord = null
                     eigenerStandort = onStandortAnfordern(); sucht = false
                 }

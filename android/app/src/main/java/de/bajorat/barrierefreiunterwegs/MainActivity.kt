@@ -58,7 +58,11 @@ fun Haupt(feeds: Feeds) {
             launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             d.await()
         }
-        Standort.aktuell(context).also { standort = it }
+        Standort.aktuell(context).also { standort = it }.also { pos ->
+            if (pos == null) android.widget.Toast.makeText(context,
+                Standort.problem(context) ?: "Kein Standort-Fix – bitte kurz warten und erneut tippen.",
+                android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     Scaffold(bottomBar = {
