@@ -43,7 +43,7 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
         orte = treffer
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().tastaturSchliessenBeiTipp().padding(horizontal = 16.dp)) {
         Text("In der Nähe", fontSize = 28.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(vertical = 12.dp))
         OrtSuchFeld(adresse, { adresse = it }, "Adresse oder Ort", sucht,
@@ -121,12 +121,14 @@ private fun OrtZeile(o: BarriereOrt, zentrum: Pair<Double, Double>) {
                 Text(entfernungText(haversineM(zentrum.first, zentrum.second, o.lat, o.lon)),
                     color = appAkzent(), fontSize = 13.sp)
             }
-            if (o.kennzeichnungen.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val offen = o.details.firstOrNull { Oeffnungszeiten.istZeitangabe(it) }?.let { Oeffnungszeiten.offen(it) }
+            if (o.kennzeichnungen.isNotEmpty() || offen != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 o.kennzeichnungen.take(3).forEach { KennzeichnungChip(it) }
+                offen?.let { KennzeichnungChip(Kennzeichnung(if (it) "jetzt geöffnet" else "jetzt geschlossen", if (it) "gut" else "warnung")) }
             }
             if (o.details.isNotEmpty())
-                Text(o.details.joinToString(" · "), fontSize = 12.sp, maxLines = 2,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(o.details.joinToString(" · ") { if (Oeffnungszeiten.istZeitangabe(it)) Oeffnungszeiten.lesbar(it) else it },
+                    fontSize = 12.sp, maxLines = 2, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = { Standort.route(ctx, o.lat, o.lon, o.name) }) {
             Icon(Icons.AutoMirrored.Filled.DirectionsWalk, "Route zu ${o.name}", tint = appAkzent())

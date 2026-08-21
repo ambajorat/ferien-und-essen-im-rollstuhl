@@ -20,7 +20,10 @@ data class Restaurant(
     val score: Double? = null,
     val notiz: String? = null,
     val adresse: String? = null,
+    val oeffnungszeiten: String? = null,   // OSM opening_hours roh (Feed), lesbar via Oeffnungszeiten
 ) {
+    /** Gerade geöffnet? null ohne (auswertbare) Öffnungszeit. */
+    val offenJetzt: Boolean? get() = oeffnungszeiten?.let { Oeffnungszeiten.offen(it) }
     val quelleLabel get() = when (quelle) {
         "selbst_getestet" -> "selbst getestet"; "recherchiert" -> "recherchiert"
         "vorschlag" -> "Nutzervorschlag"; else -> "OpenStreetMap"

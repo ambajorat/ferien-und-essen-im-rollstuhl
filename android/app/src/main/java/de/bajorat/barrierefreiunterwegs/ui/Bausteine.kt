@@ -14,6 +14,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -73,20 +78,27 @@ fun OrtSuchFeld(
     wert: String, onWert: (String) -> Unit, hinweis: String,
     sucht: Boolean, onSuchen: () -> Unit, onStandort: () -> Unit,
 ) {
+    val tastatur = LocalSoftwareKeyboardController.current
+    val fokus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    fun schliessen() {
+        fokus.clearFocus(force = true); tastatur?.hide()
+        scope.launch { kotlinx.coroutines.delay(150); tastatur?.hide() }   // IME-Race abfangen
+    }
     OutlinedTextField(
         value = wert, onValueChange = onWert,
         placeholder = { Text(hinweis) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = {
             if (sucht) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else IconButton(onClick = onStandort) {
+            else IconButton(onClick = { schliessen(); onStandort() }) {
                 Icon(Icons.Filled.MyLocation, "Meinen Standort verwenden", tint = appAkzent())
             }
         },
         singleLine = true,
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
             imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSuchen() }),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { schliessen(); onSuchen() }),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth(),
     )
@@ -115,13 +127,15 @@ data class KartenPunkt(val lat: Double, val lon: Double, val titel: String, val 
 /** OpenStreetMap-Karte (osmdroid) – keine Play-Services nötig. */
 @Composable
 fun OsmKarte(punkte: List<KartenPunkt>, zentrumLat: Double, zentrumLon: Double, zoom: Double = 13.5) {
+    // clipToBounds: osmdroid zeichnet sonst über seine Grenzen (Chips/Nav-Leiste) hinaus.
     AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().clipToBounds(),
         factory = { ctx: Context ->
             Configuration.getInstance().userAgentValue = "BarrierefreiUnterwegs-Android/1.0"
             MapView(ctx).apply {
                 setTileSource(TileSourceFactory.MAPNIK)
                 setMultiTouchControls(true)
+                clipToOutline = true
             }
         },
         update = { map ->
@@ -169,3 +183,14 @@ fun kotlinx.coroutines.CoroutineScope.sicher(context: Context, block: suspend ()
                 android.widget.Toast.LENGTH_LONG).show()
         }
     }
+
+
+/** Für den Wurzel-Container eines Screens: Tipp auf freie Fläche schließt die Tastatur. */
+@Composable
+fun Modifier.tastaturSchliessenBeiTipp(): Modifier {
+    val fokus = LocalFocusManager.current
+    val tastatur = LocalSoftwareKeyboardController.current
+    return this.pointerInput(Unit) {
+        detectTapGestures(onTap = { fokus.clearFocus(force = true); tastatur?.hide() })
+    }
+}

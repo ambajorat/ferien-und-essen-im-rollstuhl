@@ -2,6 +2,8 @@ package de.bajorat.barrierefreiunterwegs.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -31,6 +33,8 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
     var liste by remember { mutableStateOf<List<Restaurant>>(emptyList()) }
     var geladen by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<Restaurant?>(null) }
+    val merk = remember { Merkliste.get(context) }
+    var nurGemerkte by rememberSaveable { mutableStateOf(false) }
 
     suspend fun laden(um: Pair<Double, Double>) {
         zentrum = um
@@ -62,7 +66,7 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().tastaturSchliessenBeiTipp().padding(horizontal = 16.dp)) {
         Text("Essen im Rollstuhl", fontSize = 28.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(vertical = 12.dp))
         OrtSuchFeld(ort, { ort = it }, "Stadt oder Adresse", sucht,
@@ -85,12 +89,20 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
             })
         Spacer(Modifier.height(8.dp))
         ScoreFilterChips(schwelle) { schwelle = it }
+        if (merk.restaurants.value.isNotEmpty() || nurGemerkte) {
+            Spacer(Modifier.height(6.dp))
+            ChipZeile {
+                FilterChip(selected = nurGemerkte, onClick = { nurGemerkte = !nurGemerkte },
+                    label = { Text(if (nurGemerkte) "♥ Gemerkt" else "♡ Gemerkt") })
+            }
+        }
         Spacer(Modifier.height(8.dp))
         AnsichtUmschalter(zeigeKarte) { zeigeKarte = it }
         Spacer(Modifier.height(8.dp))
 
-        val gefiltert = liste
-            .filter { schwelle == 0 || (it.score ?: 0.0) >= schwelle }
+        val basis = if (nurGemerkte) merk.restaurants.value else liste
+        val gefiltert = basis
+            .filter { nurGemerkte || schwelle == 0 || (it.score ?: 0.0) >= schwelle }
             .filter {
                 suchtext.isBlank() || it.name.contains(suchtext, true)
                     || (it.district ?: "").contains(suchtext, true)
@@ -99,7 +111,7 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
                 zentrum?.let { haversineM(it.first, it.second, r.lat, r.lon) } ?: -(r.score ?: 0.0)
             })
 
-        if (!geladen) {
+        if (!geladen && !nurGemerkte) {
             LeerHinweis("Wo möchtest du essen?",
                 "Stadt oder Adresse eingeben – oder tippe auf den Standort-Pfeil im Suchfeld.")
         } else if (zeigeKarte) {
@@ -122,25 +134,46 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
         }
     }
 
-    detail?.let { r ->
-        val ctx = LocalContext.current
-        AlertDialog(
-            onDismissRequest = { detail = null },
-            title = { Text(r.name) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(listOfNotNull(r.district, r.adresse, r.quelleLabel).joinToString(" · "))
-                    Text("WC: ${r.wc} · Zugang: ${r.zugang}")
-                    r.notiz?.let { Text(it) }
+    detail?.let { r -> RestaurantDetailSheet(r, merk) { detail = null } }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RestaurantDetailSheet(r: Restaurant, merk: Merkliste, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)
+            .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ScoreBadge(r.score)
+                Column(Modifier.weight(1f)) {
+                    Text(r.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(listOfNotNull(r.district, r.adresse, r.quelleLabel).joinToString(" · "),
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { Standort.route(ctx, r.lat, r.lon, r.name); detail = null }) { Text("Route") }
-            },
-            dismissButton = { TextButton(onClick = { detail = null }) { Text("Schließen") } },
-        )
+                IconButton(onClick = { merk.umschalten(r) }) {
+                    Text(if (merk.istGemerkt(r)) "♥" else "♡", fontSize = 24.sp,
+                        color = if (merk.istGemerkt(r)) androidx.compose.ui.graphics.Color.Red else appAkzent())
+                }
+            }
+            Text("WC: ${wcText(r.wc)} · Zugang: ${zugangText(r.zugang)}")
+            r.notiz?.let { Text(it, fontSize = 14.sp) }
+            r.oeffnungszeiten?.let { oz ->
+                r.offenJetzt?.let { offen ->
+                    Text(if (offen) "✓ Jetzt geöffnet" else "✗ Jetzt geschlossen",
+                        color = if (offen) Gruen else Orange, fontWeight = FontWeight.SemiBold)
+                }
+                Text(Oeffnungszeiten.lesbar(oz), fontSize = 14.sp)
+            }
+            Button(onClick = { Standort.route(ctx, r.lat, r.lon, r.name) }, modifier = Modifier.fillMaxWidth()) { Text("Route") }
+            HorizontalDivider()
+            BelegeBereich(BelegArt.RESTAURANT, r.id, r.name)
+        }
     }
 }
+
+private fun wcText(w: String) = when (w) { "barrierefrei" -> "barrierefrei"; "eingeschraenkt" -> "eingeschränkt"; "nein" -> "nicht erreichbar"; else -> "unbekannt" }
+private fun zugangText(z: String) = when (z) { "stufenlos" -> "stufenlos"; "eingeschraenkt" -> "eingeschränkt"; "nein" -> "nicht möglich"; else -> "unbekannt" }
 
 @Composable
 fun RestaurantZeile(r: Restaurant, zentrum: Pair<Double, Double>?, onClick: () -> Unit) {
@@ -156,8 +189,14 @@ fun RestaurantZeile(r: Restaurant, zentrum: Pair<Double, Double>?, onClick: () -
                     Text(entfernungText(haversineM(it.first, it.second, r.lat, r.lon)),
                         color = appAkzent(), fontSize = 14.sp)
                 }
+                r.offenJetzt?.let { offen ->
+                    Text(if (offen) "geöffnet" else "geschlossen", fontSize = 14.sp,
+                        color = if (offen) Gruen else Orange)
+                }
             }
         }
+        if (Merkliste.get(LocalContext.current).istGemerkt(r))
+            Text("♥", color = androidx.compose.ui.graphics.Color.Red, fontSize = 13.sp)
         Punkt(if (r.score == null) Grau else if (r.istGruen) Gruen else Rot)
     }
 }

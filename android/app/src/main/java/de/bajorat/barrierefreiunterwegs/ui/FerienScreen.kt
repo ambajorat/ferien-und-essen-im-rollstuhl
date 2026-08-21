@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -36,6 +37,8 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
     var suchtext by rememberSaveable { mutableStateOf("") }
     var alle by remember { mutableStateOf<List<Unterkunft>>(emptyList()) }
     var detail by remember { mutableStateOf<Unterkunft?>(null) }
+    val merk = remember { Merkliste.get(context) }
+    var nurGemerkte by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (alle.isEmpty()) alle = feeds.unterkuenfte()
@@ -44,7 +47,7 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
 
     val bezug = zielKoord ?: eigenerStandort
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().tastaturSchliessenBeiTipp().padding(horizontal = 16.dp)) {
         Text("Ferien im Rollstuhl", fontSize = 28.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(vertical = 12.dp))
         OrtSuchFeld(ziel, { ziel = it }, "Zielort (z. B. Ostsee, Hamburg)", sucht,
@@ -67,6 +70,9 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
         ScoreFilterChips(schwelle) { schwelle = it }
         Spacer(Modifier.height(6.dp))
         ChipZeile {
+            if (merk.unterkuenfte.value.isNotEmpty() || nurGemerkte)
+                FilterChip(selected = nurGemerkte, onClick = { nurGemerkte = !nurGemerkte },
+                    label = { Text(if (nurGemerkte) "♥ Gemerkt" else "♡ Gemerkt") })
             MenuChip(if (typ.isEmpty()) "Typ" else typLabel(typ), typ.isNotEmpty(), listOf(
                 "Alle Typen" to { typ = "" },
                 "Ferienhäuser" to { typ = "ferienhaus" },
@@ -87,7 +93,8 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
         Spacer(Modifier.height(4.dp))
 
         val gefiltert = alle
-            .filter { !nurGeeignete || it.geeignet }
+            .filter { !nurGemerkte || merk.istGemerkt(it) }
+            .filter { nurGemerkte || !nurGeeignete || it.geeignet }
             .filter { schwelle == 0 || (it.score ?: 0.0) >= schwelle }
             .filter { !nurHaustier || it.haustier == "ja" }
             .filter { typ.isEmpty() || it.typ == typ }
@@ -118,25 +125,34 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
         }
     }
 
-    detail?.let { u ->
-        val ctx = LocalContext.current
-        AlertDialog(
-            onDismissRequest = { detail = null },
-            title = { Text(u.titel) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(listOfNotNull(u.region, u.typ, u.personen_max?.let { "$it Pers." }).joinToString(" · "))
-                    u.begruendung?.let { Text(it) }
-                    u.highlights?.let { Text(it, fontSize = 13.sp) }
+    detail?.let { u -> UnterkunftDetailSheet(u, merk) { detail = null } }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UnterkunftDetailSheet(u: Unterkunft, merk: Merkliste, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ScoreBadge(u.score)
+                Text(u.titel, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { merk.umschalten(u) }) {
+                    Text(if (merk.istGemerkt(u)) "♥" else "♡", fontSize = 24.sp,
+                        color = if (merk.istGemerkt(u)) androidx.compose.ui.graphics.Color.Red else appAkzent())
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url))); detail = null
-                }) { Text("Zum Inserat") }
-            },
-            dismissButton = { TextButton(onClick = { detail = null }) { Text("Schließen") } },
-        )
+            }
+            Text(listOfNotNull(u.region, u.typ, u.personen_max?.takeIf { it > 0 }?.let { "bis $it Pers." },
+                if (u.haustier == "ja") "Haustier ok" else null).joinToString(" · "),
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            u.begruendung?.let { Text(it, fontSize = 14.sp) }
+            u.highlights?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Button(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url))) },
+                modifier = Modifier.fillMaxWidth()) { Text("Zum Inserat") }
+            HorizontalDivider()
+            BelegeBereich(BelegArt.UNTERKUNFT, "unterkunft:${u.url}", u.titel)
+        }
     }
 }
 
@@ -161,6 +177,8 @@ private fun UnterkunftZeile(u: Unterkunft, bezug: Pair<Double, Double>?, onClick
                 }
                 u.personen_max?.takeIf { it > 0 }?.let { Text("👥 $it", fontSize = 13.sp) }
                 if (u.haustier == "ja") Text("🐾", fontSize = 13.sp)
+                if (Merkliste.get(LocalContext.current).istGemerkt(u))
+                    Text("♥", color = androidx.compose.ui.graphics.Color.Red, fontSize = 13.sp)
             }
         }
     }
