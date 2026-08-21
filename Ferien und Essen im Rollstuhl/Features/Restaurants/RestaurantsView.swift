@@ -250,7 +250,9 @@ struct RestaurantsView: View {
                     Button("Vorschlagen", systemImage: "plus") { zeigtVorschlag = true }
                 }
                 ToolbarItem {
-                    Button("Bewertung erklärt", systemImage: "info.circle") { zeigtScoreInfo = true }
+                    // Fragezeichen statt „i“ – das i-Symbol gehört dem Info-Tab
+                    // unten und führte sonst scheinbar auf zwei verschiedene Seiten.
+                    Button("Bewertung erklärt", systemImage: "questionmark.circle") { zeigtScoreInfo = true }
                 }
             }
             .task {
