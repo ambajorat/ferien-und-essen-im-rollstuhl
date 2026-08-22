@@ -33,6 +33,9 @@ fun InfoScreen() {
             Zeile(Icons.Filled.Language, "ploetzlich-querschnitt.de") {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppConfig.WEBSITE)))
             }
+            Text("Version ${de.bajorat.barrierefreiunterwegs.BuildConfig.VERSION_NAME} " +
+                "(${de.bajorat.barrierefreiunterwegs.BuildConfig.VERSION_CODE}) · Android",
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Karte("Gefällt dir die App?") {

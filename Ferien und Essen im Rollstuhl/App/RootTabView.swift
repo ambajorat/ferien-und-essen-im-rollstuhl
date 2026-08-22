@@ -28,9 +28,12 @@ struct InfoView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Über") {
+                Section {
                     Text("Barrierefrei unterwegs – barrierefreie Restaurants, Unterkünfte, Toiletten und Parkplätze, kuratiert von André M. Bajorat.")
                     Link("ploetzlich-querschnitt.de", destination: URL(string: "https://ploetzlich-querschnitt.de")!)
+                    LabeledContent("Version", value: Self.versionsText)
+                } header: {
+                    Text("Über")
                 }
                 Section {
                     // Teilen-Sheet mit Text + App-Store-Link (Nachrichten, Mail, WhatsApp …).
@@ -64,6 +67,13 @@ struct InfoView: View {
             }
             .navigationTitle("Info")
         }
+    }
+
+    /// „1.5 (8)" aus dem Bundle – für Support-Anfragen („welche Version hast du?").
+    static var versionsText: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return "\(v) (\(b))"
     }
 
     /// Listenzeile mit Symbol und „öffnet extern"-Pfeil (wie in Blase & Darm).
