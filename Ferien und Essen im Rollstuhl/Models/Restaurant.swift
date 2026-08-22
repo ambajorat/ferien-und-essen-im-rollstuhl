@@ -7,6 +7,13 @@ enum Quelle: String, Codable, CaseIterable, Identifiable {
     case osm
     case vorschlag
     var id: String { rawValue }
+
+    /// Unbekannte Werte aus künftigen Feeds (z. B. neue Zusatzquellen) nicht den
+    /// ganzen Feed kosten – als „recherchiert" behandeln.
+    init(from decoder: Decoder) throws {
+        let roh = try decoder.singleValueContainer().decode(String.self)
+        self = Quelle(rawValue: roh) ?? .recherchiert
+    }
     var label: String {
         switch self {
         case .selbstGetestet: "selbst getestet"

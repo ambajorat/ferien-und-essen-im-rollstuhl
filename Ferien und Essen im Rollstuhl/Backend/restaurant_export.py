@@ -237,6 +237,7 @@ def main():
     ap.add_argument("--no-cache", action="store_true")
     ap.add_argument("--cache-ttl-hours", type=float, default=CACHE_TTL_H)
     ap.add_argument("--vorher", help="zuletzt publizierter Feed: füllt Kacheln ohne jeden Stand auf")
+    ap.add_argument("--zusatz", help="Zusatzquellen (quellen_export.py), werden gegen OSM dedupliziert eingemischt")
     args = ap.parse_args()
     laender = [x.strip().upper() for x in args.laender.split(",") if x.strip()]
 
@@ -260,6 +261,30 @@ def main():
             print(f"   {len(nachgefuellt)} Einträge aus dem letzten Feed für {len(FEHLENDE_KACHELN)} fehlende Kacheln übernommen", flush=True)
         except Exception as e:
             print(f"   WARNUNG: --vorher nicht nutzbar: {e}", flush=True)
+    if args.zusatz and Path(args.zusatz).exists():
+        import math
+        zusatz = json.loads(Path(args.zusatz).read_text(encoding="utf-8"))
+        # Dubletten: ähnlicher Name + < 150 m zu einem OSM-Eintrag → OSM behält Vorrang
+        def norm(n): return "".join(c for c in (n or "").lower() if c.isalnum())
+        raster = {}
+        for r in liste:
+            raster.setdefault((round(r["lat"], 2), round(r["lon"], 2)), []).append(r)
+        neu_z, dub = [], 0
+        for z in zusatz:
+            zn = norm(z["name"]); ist_dub = False
+            for dy in (-0.01, 0, 0.01):
+                for dx in (-0.01, 0, 0.01):
+                    for r in raster.get((round(z["lat"] + dy, 2), round(z["lon"] + dx, 2)), []):
+                        rn = norm(r["name"])
+                        if rn and zn and (zn in rn or rn in zn) and \
+                           math.hypot((r["lat"] - z["lat"]) * 111000, (r["lon"] - z["lon"]) * 70000) < 150:
+                            ist_dub = True; break
+                    if ist_dub: break
+                if ist_dub: break
+            if ist_dub: dub += 1
+            else: neu_z.append(z)
+        liste.extend(neu_z)
+        print(f"   Zusatzquellen: {len(neu_z)} übernommen, {dub} Dubletten zu OSM übersprungen", flush=True)
     OUT.write_text(json.dumps(liste, ensure_ascii=False, separators=(",", ":")))
     mb = OUT.stat().st_size / 1e6
     print(f"\ngeschrieben: {OUT.name}  ({len(liste)} Restaurants, {mb:.1f} MB)")
