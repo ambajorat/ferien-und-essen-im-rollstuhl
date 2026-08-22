@@ -56,7 +56,7 @@ def _tiles(bbox, cell):
         lat += cell
 
 
-def _fetch_tile(s, w, n, o):
+def _fetch_tile(s, w, n, o, server_reihe=None):
     umkreis = f"{s},{w},{n},{o}"
     query = (
         f'[out:json][timeout:90];('
@@ -64,7 +64,7 @@ def _fetch_tile(s, w, n, o):
         f');out center tags;')
     body = ("data=" + urllib.parse.quote(query)).encode()
     letzter = None
-    for url in SERVER:
+    for url in (server_reihe or SERVER):
         try:
             req = urllib.request.Request(url, data=body, headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=120) as resp:
@@ -103,28 +103,59 @@ def overpass(iso, cell, use_cache, ttl_h):
     tile_dir.mkdir(parents=True, exist_ok=True)
     nach_id, fehler, ersetzt = {}, 0, 0
     fehlend = []
-    for i, (s, w, n, o) in enumerate(kacheln, 1):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    lock = threading.Lock()
+    fertig = [0]
+
+    def hole(s, w, n, o, reihe, tiefe=0):
+        """Kachel holen; bei Fehlschlag einmal in 4 Teilkacheln zerlegen (kleinere
+        Anfragen schaffen es bei überlastetem Overpass meist noch)."""
+        try:
+            return _fetch_tile(s, w, n, o, reihe)
+        except Exception as e:
+            if tiefe >= 1:
+                raise
+            mitte_lat, mitte_lon = round((s + n) / 2, 4), round((w + o) / 2, 4)
+            teile = [(s, w, mitte_lat, mitte_lon), (s, mitte_lon, mitte_lat, o),
+                     (mitte_lat, w, n, mitte_lon), (mitte_lat, mitte_lon, n, o)]
+            out = []
+            for ts, tw, tn, to in teile:
+                time.sleep(0.5)
+                out.extend(hole(ts, tw, tn, to, reihe, tiefe + 1))
+            return out
+
+    def arbeite(args):
+        i, (s, w, n, o) = args
+        worker = threading.current_thread().name
+        k = int(worker.rsplit("_", 1)[-1]) % len(SERVER) if "_" in worker else 0
+        reihe = SERVER[k:] + SERVER[:k]            # jeder Worker „gehört" zu einem Server
         tf = tile_dir / f"{iso}-{s}-{w}.json"
         try:
-            els_k = _fetch_tile(s, w, n, o)
-            tf.write_text(json.dumps(els_k))          # Kachel-Cache aktualisieren
+            els_k = hole(s, w, n, o, reihe)
+            tf.write_text(json.dumps(els_k))
+            quelle = "live"
         except Exception as e:
-            # Carry-Forward: letzter guter Stand DIESER Kachel statt Loch im Feed
-            # (Ursache des 17.8.-Ausfalls: Hamburg-Kachel weg, Größenschutz griff nicht).
             if tf.exists():
-                els_k = json.loads(tf.read_text())
-                ersetzt += 1
+                els_k = json.loads(tf.read_text()); quelle = "cache"
                 print(f"   {iso} Kachel {i}/{len(kacheln)}: {e} -> alter Stand ({len(els_k)})", flush=True)
             else:
-                els_k = []
-                fehler += 1
-                fehlend.append((s, w, n, o))
+                els_k = []; quelle = "fehlt"
                 print(f"   {iso} Kachel {i}/{len(kacheln)} FEHLT (kein Cache): {e}", flush=True)
-        for el in els_k:
-            nach_id[f"{el['type']}/{el['id']}"] = el
-        if i % 10 == 0:
-            print(f"   {iso}: {i}/{len(kacheln)} Kacheln, bisher {len(nach_id)} Objekte", flush=True)
-        time.sleep(0.7)
+        return i, els_k, quelle, (s, w, n, o)
+
+    with ThreadPoolExecutor(max_workers=len(SERVER), thread_name_prefix="ov") as pool:
+        for i, els_k, quelle, box in pool.map(arbeite, enumerate(kacheln, 1)):
+            with lock:
+                for el in els_k:
+                    nach_id[f"{el['type']}/{el['id']}"] = el
+                if quelle == "cache":
+                    ersetzt += 1
+                elif quelle == "fehlt":
+                    fehler += 1; fehlend.append(box)
+                fertig[0] += 1
+                if fertig[0] % 10 == 0:
+                    print(f"   {iso}: {fertig[0]}/{len(kacheln)} Kacheln, bisher {len(nach_id)} Objekte", flush=True)
     if ersetzt:
         print(f"   {iso}: {ersetzt} Kacheln aus Kachel-Cache übernommen", flush=True)
     els = list(nach_id.values())
