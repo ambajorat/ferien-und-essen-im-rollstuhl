@@ -24,7 +24,10 @@ import kotlinx.coroutines.launch
 fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnfordern: suspend () -> Pair<Double, Double>?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var ziel by rememberSaveable { mutableStateOf("") }
+    var ziel by rememberSaveable { mutableStateOf("") }        // gesetzter Zielort
+    var eingabe by rememberSaveable { mutableStateOf("") }     // EIN Feld: Zielort ODER Unterkunftsname
+    var zeigeFilter by remember { mutableStateOf(false) }
+    var zeigeKarte by rememberSaveable { mutableStateOf(false) }
     var sucht by remember { mutableStateOf(false) }
     var zielKoord by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var eigenerStandort by remember { mutableStateOf(standort) }
@@ -34,7 +37,7 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
     var typ by rememberSaveable { mutableStateOf("") }               // "" = alle
     var minPersonen by rememberSaveable { mutableIntStateOf(0) }
     var maxFahrzeitMin by rememberSaveable { mutableIntStateOf(0) }  // 0 = aus
-    var suchtext by rememberSaveable { mutableStateOf("") }
+    val suchtext = if (eingabe == ziel) "" else eingabe      // live Namenssuche, solange ≠ Zielort
     var alle by remember { mutableStateOf<List<Unterkunft>>(emptyList()) }
     var detail by remember { mutableStateOf<Unterkunft?>(null) }
     val merk = remember { Merkliste.get(context) }
@@ -47,50 +50,55 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
 
     val bezug = zielKoord ?: eigenerStandort
 
+    /** Eingabe ausdrücklich als Zielort behandeln (Fahrzeiten & Sortierung ab dort). */
+    fun alsOrtSuchen() {
+        val q = eingabe.trim()
+        if (q.isEmpty()) return
+        scope.sicher(context) {
+            sucht = true
+            val k = geocode(context, q)
+            if (k != null) { ziel = q; eingabe = q; zielKoord = k }
+            else android.widget.Toast.makeText(context, "Ort nicht gefunden – versuch es genauer (Ort/PLZ).", android.widget.Toast.LENGTH_SHORT).show()
+            sucht = false
+        }
+    }
+
+    /** Absenden: Unterkünfte mit diesem Namen → Namenssuche bleibt; sonst Zielort. */
+    fun eingabeAbsenden() {
+        val q = eingabe.trim()
+        if (q.isEmpty()) return
+        if (alle.any { it.titel.contains(q, true) }) return   // läuft bereits live
+        alsOrtSuchen()
+    }
+
     Column(Modifier.fillMaxSize().tastaturSchliessenBeiTipp().padding(horizontal = 16.dp)) {
-        Text("Ferien im Rollstuhl", fontSize = 28.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(vertical = 12.dp))
-        OrtSuchFeld(ziel, { ziel = it }, "Zielort (z. B. Ostsee, Hamburg)", sucht,
-            onSuchen = { scope.sicher(context) { sucht = true; zielKoord = geocode(context, ziel); sucht = false } },
+        TitelZeile("Ferien im Rollstuhl", zeigeKarte) { zeigeKarte = it }
+        EinheitsSuchFeld(eingabe, { eingabe = it }, "Zielort oder Unterkunft", sucht,
+            onAbsenden = { eingabeAbsenden() },
             onStandort = {
                 scope.sicher(context) {
-                    sucht = true; ziel = ""; zielKoord = null
+                    sucht = true; ziel = ""; eingabe = ""; zielKoord = null
                     eigenerStandort = onStandortAnfordern(); sucht = false
                 }
-            })
-        Text(
-            when {
-                zielKoord != null -> "Nächste zu „$ziel“ zuerst"
-                bezug != null -> "Alle Unterkünfte – nächste zu deinem Standort zuerst"
-                else -> "Alle Unterkünfte – Zielort eingeben für Fahrzeiten"
             },
-            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
-            modifier = Modifier.padding(top = 4.dp))
-        Spacer(Modifier.height(6.dp))
-        ScoreFilterChips(schwelle) { schwelle = it }
-        Spacer(Modifier.height(6.dp))
+            onLoeschen = { eingabe = ""; ziel = ""; zielKoord = null })
+        Spacer(Modifier.height(8.dp))
+        val aktiveFilter = listOf(schwelle > 0, typ.isNotEmpty(), minPersonen > 0,
+            maxFahrzeitMin > 0, nurHaustier, !nurGeeignete).count { it }
         ChipZeile {
+            FilterKnopfChip(aktiveFilter) { zeigeFilter = true }
             if (merk.unterkuenfte.value.isNotEmpty() || nurGemerkte)
                 FilterChip(selected = nurGemerkte, onClick = { nurGemerkte = !nurGemerkte },
                     label = { Text(if (nurGemerkte) "♥ Gemerkt" else "♡ Gemerkt") })
-            MenuChip(if (typ.isEmpty()) "Typ" else typLabel(typ), typ.isNotEmpty(), listOf(
-                "Alle Typen" to { typ = "" },
-                "Ferienhäuser" to { typ = "ferienhaus" },
-                "Ferienwohnungen" to { typ = "ferienwohnung" },
-                "Hotels" to { typ = "hotel" },
-                "Sonstiges" to { typ = "sonstiges" }))
-            MenuChip(if (minPersonen == 0) "Personen" else "$minPersonen+ Pers.", minPersonen != 0,
-                listOf("egal" to { minPersonen = 0 }) + listOf(2, 4, 6, 8).map { n -> "$n+ Personen" to { minPersonen = n } })
-            MenuChip(if (maxFahrzeitMin == 0) "Fahrzeit" else "≤ ${maxFahrzeitMin / 60} h", maxFahrzeitMin != 0,
-                listOf("egal" to { maxFahrzeitMin = 0 }) + listOf(2, 3, 4, 6).map { h -> "≤ $h h" to { maxFahrzeitMin = h * 60 } })
-            FilterChip(selected = nurGeeignete, onClick = { nurGeeignete = !nurGeeignete },
-                label = { Text("Geeignet") })
-            FilterChip(selected = nurHaustier, onClick = { nurHaustier = !nurHaustier },
-                label = { Text("Haustier") })
+            // „Nur geeignete" ist Standard – als Chip sichtbar, damit klar ist, warum nicht alle erscheinen.
+            if (nurGeeignete) AktivFilterChip("nur geeignete") { nurGeeignete = false }
+            else AktivFilterChip("auch ungeeignete") { nurGeeignete = true }
+            if (schwelle > 0) AktivFilterChip("ab $schwelle Punkten") { schwelle = 0 }
+            if (typ.isNotEmpty()) AktivFilterChip(typLabel(typ)) { typ = "" }
+            if (minPersonen > 0) AktivFilterChip("$minPersonen+ Personen") { minPersonen = 0 }
+            if (maxFahrzeitMin > 0) AktivFilterChip("≤ ${maxFahrzeitMin / 60} h Fahrt") { maxFahrzeitMin = 0 }
+            if (nurHaustier) AktivFilterChip("Haustier erlaubt") { nurHaustier = false }
         }
-        Spacer(Modifier.height(6.dp))
-        BestandSucheFeld(suchtext, { suchtext = it })
-        Spacer(Modifier.height(4.dp))
 
         val gefiltert = alle
             .filter { !nurGemerkte || merk.istGemerkt(it) }
@@ -113,7 +121,41 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
                     ?: -((u.score ?: 0.0).toInt())
             })
 
-        LazyColumn {
+        val treffer = "${gefiltert.size} Unterkünfte"
+        when {
+            nurGemerkte -> KontextZeile("Merkliste · ${gefiltert.size} gemerkt")
+            suchtext.isNotBlank() -> KontextZeile("Name „${suchtext.trim()}“ · ${gefiltert.size} Treffer", "Als Ort suchen") { alsOrtSuchen() }
+            zielKoord != null -> KontextZeile("Nächste zu „$ziel“ zuerst · $treffer")
+            bezug != null -> KontextZeile("Nächste zu deinem Standort zuerst · $treffer")
+            else -> KontextZeile("Zielort eingeben für Fahrzeiten · $treffer")
+        }
+        Spacer(Modifier.height(4.dp))
+
+        if (zeigeFilter) FilterSheet("${gefiltert.size} Unterkünfte anzeigen",
+            onZuruecksetzen = { schwelle = 0; typ = ""; minPersonen = 0; maxFahrzeitMin = 0; nurHaustier = false; nurGeeignete = true },
+            onClose = { zeigeFilter = false }) {
+            SchalterZeile("Nur rollstuhlgeeignete", nurGeeignete) { nurGeeignete = it }
+            SchalterZeile("Haustier erlaubt", nurHaustier) { nurHaustier = it }
+            SheetTitel("Mindestpunkte")
+            PunkteAuswahl(schwelle) { schwelle = it }
+            SheetHinweis("Bewertung von 10 – „6+“ = ab 6 Punkten")
+            SheetTitel("Typ")
+            SegmentAuswahl(listOf("alle" to "", "Haus" to "ferienhaus", "Wohnung" to "ferienwohnung", "Hotel" to "hotel", "Sonst." to "sonstiges"), typ) { typ = it }
+            SheetTitel("Personen")
+            SegmentAuswahl(listOf("egal" to 0, "2+" to 2, "4+" to 4, "6+" to 6, "8+" to 8), minPersonen) { minPersonen = it }
+            if (bezug != null) {
+                SheetTitel("Fahrzeit höchstens")
+                SegmentAuswahl(listOf("egal" to 0, "2 h" to 120, "3 h" to 180, "4 h" to 240, "6 h" to 360), maxFahrzeitMin) { maxFahrzeitMin = it }
+                SheetHinweis(if (zielKoord != null) "Ab „$ziel“" else "Ab deinem Standort")
+            }
+        }
+
+        if (zeigeKarte) {
+            val mitKoord = gefiltert.filter { it.lat != null && it.lon != null }
+            val z = bezug ?: mitKoord.firstOrNull()?.let { it.lat!! to it.lon!! }
+            if (z != null) OsmKarte(mitKoord.map { KartenPunkt(it.lat!!, it.lon!!, it.titel, it.geeignet) }, z.first, z.second, zoom = 7.0)
+            else LeerHinweis("Keine Karte", "Keine Unterkunft mit Koordinate in der Auswahl.")
+        } else LazyColumn {
             items(gefiltert, key = { it.url }) { u ->
                 UnterkunftZeile(u, bezug) { detail = u }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

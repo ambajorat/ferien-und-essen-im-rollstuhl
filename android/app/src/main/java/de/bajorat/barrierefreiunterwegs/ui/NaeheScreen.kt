@@ -28,14 +28,15 @@ import kotlinx.coroutines.launch
 fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Double>?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var adresse by rememberSaveable { mutableStateOf("") }
+    var adresse by rememberSaveable { mutableStateOf("") }     // geladene Adresse/Ort
+    var eingabe by rememberSaveable { mutableStateOf("") }     // EIN Feld: Adresse ODER Suche in Ergebnissen
     var sucht by remember { mutableStateOf(false) }
     var zentrum by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var art by rememberSaveable { mutableStateOf("alle") }
     var radius by rememberSaveable { mutableIntStateOf(5000) }
-    var suchtext by rememberSaveable { mutableStateOf("") }
     var zeigeKarte by rememberSaveable { mutableStateOf(false) }
     var orte by remember { mutableStateOf<List<BarriereOrt>>(emptyList()) }
+    val suchtext = if (eingabe == adresse) "" else eingabe
 
     suspend fun laden(um: Pair<Double, Double>) {
         val treffer = feeds.orte().filter { haversineM(um.first, um.second, it.lat, it.lon) <= radius }
@@ -43,27 +44,41 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
         orte = treffer
     }
 
+    fun alsOrtSuchen() {
+        val q = eingabe.trim()
+        if (q.isEmpty()) return
+        scope.sicher(context) {
+            sucht = true
+            geocode(context, q)?.let { adresse = q; eingabe = q; laden(it) }
+                ?: android.widget.Toast.makeText(context, "Adresse nicht gefunden – versuch es genauer (Ort/PLZ).", android.widget.Toast.LENGTH_SHORT).show()
+            sucht = false
+        }
+    }
+
+    fun eingabeAbsenden() {
+        val q = eingabe.trim()
+        if (q.isEmpty()) return
+        val treffer = orte.any { it.name.contains(q, true) || it.details.any { d -> d.contains(q, true) } }
+        if (treffer) return   // Ergebnissuche läuft bereits live
+        alsOrtSuchen()
+    }
+
     Column(Modifier.fillMaxSize().tastaturSchliessenBeiTipp().padding(horizontal = 16.dp)) {
-        Text("In der Nähe", fontSize = 28.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(vertical = 12.dp))
-        OrtSuchFeld(adresse, { adresse = it }, "Adresse oder Ort", sucht,
-            onSuchen = { scope.sicher(context) { sucht = true; geocode(context, adresse)?.let { laden(it) }; sucht = false } },
-            onStandort = { scope.sicher(context) { sucht = true; onStandortAnfordern()?.let { laden(it) }; sucht = false } })
+        TitelZeile("In der Nähe", zeigeKarte) { zeigeKarte = it }
+        EinheitsSuchFeld(eingabe, { eingabe = it }, "Adresse, Ort oder Name", sucht,
+            onAbsenden = { eingabeAbsenden() },
+            onStandort = { scope.sicher(context) { sucht = true; adresse = ""; eingabe = ""; onStandortAnfordern()?.let { laden(it) }; sucht = false } },
+            onLoeschen = { eingabe = "" })
         Spacer(Modifier.height(8.dp))
         ChipZeile {
-            listOf("alle" to "Alle", "toilette" to "Toiletten", "parkplatz" to "Parkplätze", "hotel" to "Hotels")
+            // Art als direkte Chips (Hauptmodus); nochmal tippen = alle.
+            listOf("toilette" to "Toiletten", "parkplatz" to "Parkplätze", "hotel" to "Hotels")
                 .forEach { (wert, label) ->
-                    FilterChip(selected = art == wert, onClick = { art = wert }, label = { Text(label) })
+                    FilterChip(selected = art == wert, onClick = { art = if (art == wert) "alle" else wert }, label = { Text(label) })
                 }
-            listOf(1000 to "1 km", 2000 to "2 km", 5000 to "5 km").forEach { (m, label) ->
-                FilterChip(selected = radius == m,
-                    onClick = { radius = m; zentrum?.let { z -> scope.sicher(context) { laden(z) } } },
-                    label = { Text(label) })
-            }
+            MenuChip(if (radius >= 1000) "${radius / 1000} km" else "$radius m", radius != 5000,
+                listOf(1000, 2000, 5000).map { m -> "$m m".replace("000 m", " km") to { radius = m; zentrum?.let { z -> scope.sicher(context) { laden(z) } }; Unit } })
         }
-        Spacer(Modifier.height(8.dp))
-        AnsichtUmschalter(zeigeKarte) { zeigeKarte = it }
-        Spacer(Modifier.height(8.dp))
 
         val z = zentrum
         val gefiltert = orte
@@ -74,6 +89,12 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
             }
             .sortedBy { o -> z?.let { haversineM(it.first, it.second, o.lat, o.lon) } ?: 0.0 }
 
+        if (suchtext.isNotBlank())
+            KontextZeile("„${suchtext.trim()}“ · ${gefiltert.size} Treffer", "Als Ort suchen") { alsOrtSuchen() }
+        else if (orte.isNotEmpty())
+            KontextZeile("${orte.count { it.art == "toilette" }} Toiletten · ${orte.count { it.art == "parkplatz" }} Parkplätze · ${orte.count { it.art == "hotel" }} Hotels im Umkreis")
+        Spacer(Modifier.height(4.dp))
+
         if (z == null) {
             LeerHinweis("Barrierefreie Orte finden",
                 "Toiletten, Behindertenparkplätze und Hotels in der Nähe. Tippe auf den Standort-Pfeil oder gib eine Adresse ein.")
@@ -81,11 +102,6 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
             OsmKarte(gefiltert.map { KartenPunkt(it.lat, it.lon, it.name, it.eignung == "barrierefrei") },
                 z.first, z.second, zoom = 14.5)
         } else {
-            BestandSucheFeld(suchtext, { suchtext = it })
-            val n = orte.count { it.art == "toilette" } to orte.count { it.art == "parkplatz" }
-            Text("${n.first} Toiletten · ${n.second} Parkplätze · ${orte.count { it.art == "hotel" }} Hotels im Umkreis",
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
-                modifier = Modifier.padding(vertical = 6.dp))
             LazyColumn {
                 items(gefiltert, key = { it.id }) { o ->
                     OrtZeile(o, z)

@@ -24,12 +24,16 @@ import kotlinx.coroutines.launch
 fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnfordern: suspend () -> Pair<Double, Double>?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var ort by rememberSaveable { mutableStateOf("") }
+    var ort by rememberSaveable { mutableStateOf("") }          // geladener Ort
+    var eingabe by rememberSaveable { mutableStateOf("") }      // EIN Feld: Ort/Adresse ODER Name
     var sucht by remember { mutableStateOf(false) }
     var zentrum by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var schwelle by rememberSaveable { mutableIntStateOf(0) }
-    var suchtext by rememberSaveable { mutableStateOf("") }
+    var maxMeter by rememberSaveable { mutableIntStateOf(0) }   // Umkreis, 0 = aus
+    var zeigeFilter by remember { mutableStateOf(false) }
     var zeigeKarte by rememberSaveable { mutableStateOf(false) }
+    // Solange die Eingabe nicht dem geladenen Ort entspricht, läuft live die Namenssuche.
+    val suchtext = if (eingabe == ort) "" else eingabe
     var liste by remember { mutableStateOf<List<Restaurant>>(emptyList()) }
     var geladen by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<Restaurant?>(null) }
@@ -55,50 +59,61 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
         geladen = true
     }
 
+    suspend fun standortLaden() {
+        onStandortAnfordern()?.let { pos ->
+            ortsname(context, pos.first, pos.second)?.let { ort = it; eingabe = it }
+            laden(pos)
+        }
+    }
+
     LaunchedEffect(Unit) {
         if (!geladen && zentrum == null) {
             sucht = true
-            onStandortAnfordern()?.let { pos ->
-                ortsname(context, pos.first, pos.second)?.let { ort = it }
-                laden(pos)
-            }
+            standortLaden()
             sucht = false
         }
     }
 
+    /** Eingabe ausdrücklich als Ort behandeln. */
+    fun alsOrtSuchen() {
+        val q = eingabe.trim()
+        if (q.isEmpty()) return
+        scope.sicher(context) {
+            sucht = true
+            geocode(context, q)?.let { ort = q; eingabe = q; laden(it) }
+                ?: android.widget.Toast.makeText(context, "Ort oder Adresse nicht gefunden.", android.widget.Toast.LENGTH_SHORT).show()
+            sucht = false
+        }
+    }
+
+    /** Absenden entscheidet: Restaurants mit diesem NAMEN (und kein Stadtname) → Namenssuche
+     *  bleibt stehen; sonst Ort/Adresse geocodieren. */
+    fun eingabeAbsenden() {
+        val q = eingabe.trim()
+        if (q.isEmpty()) return
+        val bestand = feeds.bestandKomplett.ifEmpty { liste }
+        val namensTreffer = bestand.any { it.name.contains(q, true) }
+        val siehtAusWieOrt = bestand.asSequence().filter { it.stadt.equals(q, true) }.take(3).count() >= 3
+        if (namensTreffer && !siehtAusWieOrt) return   // Namenssuche läuft bereits live
+        alsOrtSuchen()
+    }
+
     Column(Modifier.fillMaxSize().tastaturSchliessenBeiTipp().padding(horizontal = 16.dp)) {
-        Text("Essen im Rollstuhl", fontSize = 28.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(vertical = 12.dp))
-        OrtSuchFeld(ort, { ort = it }, "Stadt oder Adresse", sucht,
-            onSuchen = {
-                scope.sicher(context) {
-                    sucht = true
-                    geocode(context, ort)?.let { laden(it) }
-                    sucht = false
-                }
-            },
-            onStandort = {
-                scope.sicher(context) {
-                    sucht = true
-                    onStandortAnfordern()?.let { pos ->
-                        ortsname(context, pos.first, pos.second)?.let { ort = it }
-                        laden(pos)
-                    }
-                    sucht = false
-                }
-            })
+        TitelZeile("Essen im Rollstuhl", zeigeKarte) { zeigeKarte = it }
+        EinheitsSuchFeld(eingabe, { eingabe = it }, "Ort, Adresse oder Restaurant", sucht,
+            onAbsenden = { eingabeAbsenden() },
+            onStandort = { scope.sicher(context) { sucht = true; standortLaden(); sucht = false } },
+            onLoeschen = { eingabe = "" })
         Spacer(Modifier.height(8.dp))
-        ScoreFilterChips(schwelle) { schwelle = it }
-        if (merk.restaurants.value.isNotEmpty() || nurGemerkte) {
-            Spacer(Modifier.height(6.dp))
-            ChipZeile {
+        val aktiveFilter = (if (schwelle > 0) 1 else 0) + (if (maxMeter > 0) 1 else 0)
+        ChipZeile {
+            FilterKnopfChip(aktiveFilter) { zeigeFilter = true }
+            if (merk.restaurants.value.isNotEmpty() || nurGemerkte)
                 FilterChip(selected = nurGemerkte, onClick = { nurGemerkte = !nurGemerkte },
                     label = { Text(if (nurGemerkte) "♥ Gemerkt" else "♡ Gemerkt") })
-            }
+            if (schwelle > 0) AktivFilterChip("ab $schwelle Punkten") { schwelle = 0 }
+            if (maxMeter > 0) AktivFilterChip(umkreisText(maxMeter)) { maxMeter = 0 }
         }
-        Spacer(Modifier.height(8.dp))
-        AnsichtUmschalter(zeigeKarte) { zeigeKarte = it }
-        Spacer(Modifier.height(8.dp))
 
         val q = suchtext.trim()
         // Namenssuche über den GESAMTEN Bestand (bundesweit), nicht nur den Umkreis.
@@ -110,6 +125,10 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
         val bezug = zentrum ?: standort
         val gefiltert = basis
             .filter { nurGemerkte || q.isNotEmpty() || schwelle == 0 || (it.score ?: 0.0) >= schwelle }
+            .filter { r ->
+                nurGemerkte || q.isNotEmpty() || maxMeter == 0 || bezug == null
+                    || haversineM(bezug.first, bezug.second, r.lat, r.lon) <= maxMeter
+            }
             .filter {
                 q.isEmpty() || it.name.contains(q, true)
                     || (q.length >= 4 && ((it.district ?: "").contains(q, true) || it.stadt.contains(q, true)))
@@ -119,16 +138,33 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
             })
             .take(if (q.isNotEmpty()) 200 else Int.MAX_VALUE)
 
+        when {
+            nurGemerkte -> KontextZeile("Merkliste · ${gefiltert.size} gemerkt")
+            q.isNotEmpty() -> KontextZeile("Name „$q“ · ${gefiltert.size} Treffer", "Als Ort suchen") { alsOrtSuchen() }
+            ort.isNotEmpty() -> KontextZeile("$ort · ${if (bezug != null) "nächste" else "beste"} zuerst · ${gefiltert.size} Treffer")
+        }
+        Spacer(Modifier.height(4.dp))
+
+        if (zeigeFilter) FilterSheet("${gefiltert.size} Restaurants anzeigen",
+            onZuruecksetzen = { schwelle = 0; maxMeter = 0 }, onClose = { zeigeFilter = false }) {
+            SheetTitel("Mindestpunkte")
+            PunkteAuswahl(schwelle) { schwelle = it }
+            SheetHinweis("Bewertung von 10 – „6+“ = ab 6 Punkten")
+            if (bezug != null) {
+                SheetTitel("Umkreis")
+                SegmentAuswahl(listOf("alle" to 0, "1 km" to 1000, "2 km" to 2000, "5 km" to 5000, "10 km" to 10000), maxMeter) { maxMeter = it }
+                SheetHinweis(if (zentrum != null) "Um „$ort“" else "Um deinen Standort")
+            }
+        }
+
         if (!geladen && !nurGemerkte && q.isEmpty()) {
             LeerHinweis("Wo möchtest du essen?",
-                "Stadt oder Adresse eingeben – oder tippe auf den Standort-Pfeil im Suchfeld.")
+                "Ort, Adresse oder Restaurantname eingeben – oder tippe auf den Standort-Pfeil im Suchfeld.")
         } else if (zeigeKarte) {
-            zentrum?.let { z ->
+            (zentrum ?: bezug ?: gefiltert.firstOrNull()?.let { it.lat to it.lon })?.let { z ->
                 OsmKarte(gefiltert.map { KartenPunkt(it.lat, it.lon, it.name, it.istGruen) }, z.first, z.second)
-            }
+            } ?: LeerHinweis("Keine Karte", "Erst einen Ort laden oder etwas suchen.")
         } else {
-            BestandSucheFeld(suchtext, { suchtext = it }, "Restaurant suchen – Name, bundesweit")
-            Spacer(Modifier.height(4.dp))
             LazyColumn {
                 items(gefiltert, key = { it.id }) { r ->
                     RestaurantZeile(r, bezug) { detail = r }
@@ -179,6 +215,8 @@ fun RestaurantDetailSheet(r: Restaurant, merk: Merkliste, onClose: () -> Unit) {
         }
     }
 }
+
+private fun umkreisText(m: Int) = if (m < 1000) "$m m" else "${m / 1000} km"
 
 private fun wcText(w: String) = when (w) { "barrierefrei" -> "barrierefrei"; "eingeschraenkt" -> "eingeschränkt"; "nein" -> "nicht erreichbar"; else -> "unbekannt" }
 private fun zugangText(z: String) = when (z) { "stufenlos" -> "stufenlos"; "eingeschraenkt" -> "eingeschränkt"; "nein" -> "nicht möglich"; else -> "unbekannt" }

@@ -144,30 +144,34 @@ struct NaeheView: View {
     @State private var zeigtKarte = false
     @State private var kartenRegion: MKCoordinateRegion?
     @State private var suchtStandort = false
+    /// EIN Feld für Adresse/Ort UND Suche in den Ergebnissen (wie Essen/Ferien, 1.6).
+    @State private var eingabe = ""
     @Environment(LocationService.self) private var location
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
-                sucheZeile
-                artFilter
-                HStack(spacing: Theme.Abstand.s) {
+                EinheitsSuchFeld(text: $eingabe, prompt: "Adresse, Ort oder Name",
+                                 suchtStandort: suchtStandort,
+                                 absenden: { eingabeAbsenden() },
+                                 standort: { standortSuchen() },
+                                 loeschen: { eingabe = ""; model.suchtext = "" })
+                .onChange(of: eingabe) { _, neu in
+                    model.suchtext = neu == model.adresse ? "" : neu
+                }
+                .onChange(of: model.adresse) { _, neu in eingabe = neu }
+
+                ChipZeile {
+                    // Art als direkte Chips – das ist der Hauptmodus, kein Feinfilter.
+                    artChip(.toilette, "Toiletten", "toilet.fill")
+                    artChip(.parkplatz, "Parkplätze", "parkingsign")
+                    artChip(.hotel, "Hotels", "bed.double.fill")
                     if model.bezug(standort: location.standort) != nil {
                         UmkreisChip(maxMeter: $model.maxEntfernungMeter)
                     }
-                    Spacer(minLength: 0)
-                    Picker("Ansicht", selection: $zeigtKarte) {
-                        Label("Liste", systemImage: "list.bullet").tag(false)
-                        Label("Karte", systemImage: "map").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: 240)
                 }
 
-                if !model.orte.isEmpty {
-                    BestandSucheFeld(text: $model.suchtext,
-                                     prompt: "In den Ergebnissen suchen")
-                }
+                kontextZeile
 
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }
                 else if let fehler = model.fehler, model.orte.isEmpty {
@@ -183,6 +187,12 @@ struct NaeheView: View {
             }
             .padding(.horizontal)
             .navigationTitle("In der Nähe")
+            .toolbar {
+                ToolbarItem {
+                    Button(zeigtKarte ? "Liste zeigen" : "Karte zeigen",
+                           systemImage: zeigtKarte ? "list.bullet" : "map") { zeigtKarte.toggle() }
+                }
+            }
             .onChange(of: model.maxEntfernungMeter) {
                 // Umkreis geändert → neu laden (holt entsprechend mehr/weniger Orte).
                 if model.zentrum != nil { Task { await model.neuLaden() } }
@@ -197,47 +207,50 @@ struct NaeheView: View {
         }
     }
 
-    /// Suchleiste mit integriertem Standort-Button (ersetzt den Kompass oben links).
-    private var sucheZeile: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Adresse oder Ort", text: $model.adresse)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .onSubmit { adresseSuchen() }
-                if model.adresse.isEmpty {
-                    // Standort verwenden – im Feld, großes Tap-Ziel, mit Lade-Spinner.
-                    Button { standortSuchen() } label: {
-                        if suchtStandort {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "location.fill").foregroundStyle(Theme.akzent)
-                        }
-                    }
-                    .disabled(suchtStandort)
-                    .accessibilityLabel("Meinen Standort verwenden")
-                } else {
-                    Button { model.adresse = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                    }
-                    .accessibilityLabel("Eingabe löschen")
-                }
-            }
-            .padding(.horizontal, 10).padding(.vertical, 9)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-
-            Button("Suchen") { adresseSuchen() }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.adresse.trimmingCharacters(in: .whitespaces).isEmpty)
+    /// Art-Chip: Tippen wählt die Art, nochmal Tippen = alle.
+    private func artChip(_ art: BarriereArt, _ text: String, _ symbol: String) -> some View {
+        Button {
+            model.artFilter = model.artFilter == art ? nil : art
+        } label: {
+            FilterChipLabel(symbol: model.artFilter == art ? "checkmark" : symbol,
+                            text: text, aktiv: model.artFilter == art)
         }
+        .buttonStyle(.plain)
     }
 
-    /// Adresse suchen und die Karte anschließend an diese Stelle springen lassen.
+    /// Absenden: Treffen geladene Orte auf den Text (Name/Details), bleibt die
+    /// Ergebnissuche stehen – sonst wird der Text als Adresse/Ort geocodiert.
+    private func eingabeAbsenden() {
+        tastaturSchliessen()
+        let q = eingabe.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return }
+        let treffer = model.orte.contains { o in
+            o.name.localizedCaseInsensitiveContains(q) || o.details.contains { $0.localizedCaseInsensitiveContains(q) }
+        }
+        if treffer { model.suchtext = q; return }
+        adresseSuchen()
+    }
+
+    /// Eingabe als Adresse/Ort laden und die Karte dorthin springen lassen.
     private func adresseSuchen() {
         tastaturSchliessen()
         kartenRegion = nil          // gemerkte Kartenposition verwerfen → springt zur Suche
+        model.suchtext = ""
+        model.adresse = eingabe.trimmingCharacters(in: .whitespaces)
         Task { await model.ladenFuerAdresse() }
+    }
+
+    @ViewBuilder private var kontextZeile: some View {
+        if !model.suchtext.trimmingCharacters(in: .whitespaces).isEmpty {
+            let anzahl = model.gefiltert(standort: location.standort).count
+            KontextZeile(symbol: "magnifyingglass", text: "„\(model.suchtext)“ · \(anzahl) Treffer") {
+                Button("Als Ort suchen") { adresseSuchen() }
+                    .font(.caption.weight(.semibold))
+            }
+        } else if !model.orte.isEmpty {
+            KontextZeile(symbol: model.adresse.isEmpty ? "location.fill" : "mappin.circle.fill",
+                         text: "\(model.zusammenfassung) im Umkreis")
+        }
     }
 
     /// „Meinen Standort" – robust: erzwingt einen frischen Fix, mit Spinner.
@@ -255,23 +268,8 @@ struct NaeheView: View {
         }
     }
 
-    private var artFilter: some View {
-        Picker("Art", selection: $model.artFilter) {
-            Text("Alle").tag(BarriereArt?.none)
-            Label("Toiletten", systemImage: "toilet.fill").tag(BarriereArt?.some(.toilette))
-            Label("Parkplätze", systemImage: "parkingsign").tag(BarriereArt?.some(.parkplatz))
-            Label("Hotels", systemImage: "bed.double.fill").tag(BarriereArt?.some(.hotel))
-        }
-        .pickerStyle(.segmented)
-    }
-
     private var liste: some View {
         List {
-            if !model.orte.isEmpty {
-                Text("\(model.zusammenfassung) im Umkreis")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .listRowSeparator(.hidden)
-            }
             ForEach(model.gefiltert(standort: location.standort)) { ort in
                 BarriereOrtZeile(ort: ort, entfernung: ort.entfernungText(von: model.bezug(standort: location.standort)))
             }
