@@ -90,6 +90,39 @@ final class RestaurantsModel {
     }
     var istHamburg: Bool { stadt.lowercased().contains("hamburg") }
 
+    // MARK: Ein Suchfeld für Ort UND Name (1.6)
+
+    /// Wie viele Einträge im Bestand den Text im NAMEN tragen (nicht Stadt/Adresse).
+    func namensTreffer(_ q: String) -> Int {
+        let basis = bestandKomplett.isEmpty ? restaurants : bestandKomplett
+        return basis.lazy.filter { $0.name.localizedCaseInsensitiveContains(q) }.prefix(50).count
+    }
+
+    /// Sieht die Eingabe wie ein Ort aus? Ja, wenn mehrere Bestandseinträge genau
+    /// diese Stadt tragen („Hamburg", „Wien") – dann gewinnt die Ortssuche, auch
+    /// wenn zufällig ein Restaurant „Hamburger Hof" heißt.
+    func siehtAusWieOrt(_ q: String) -> Bool {
+        let basis = bestandKomplett.isEmpty ? restaurants : bestandKomplett
+        return basis.lazy.filter { $0.stadt.caseInsensitiveCompare(q) == .orderedSame }.prefix(3).count >= 3
+    }
+
+    /// Anzahl aktiver Feinfilter (für „Filter · n").
+    var aktiveFilterAnzahl: Int {
+        var n = 0
+        if scoreSchwelle > 0 { n += 1 }
+        if maxEntfernungMeter > 0 { n += 1 }
+        if istHamburg && !osmErgaenzen { n += 1 }
+        if zeigeUngepruefte { n += 1 }
+        return n
+    }
+
+    func filterZuruecksetzen() {
+        scoreSchwelle = 0; maxEntfernungMeter = 0
+        let neuLaden = !osmErgaenzen || zeigeUngepruefte
+        osmErgaenzen = true; zeigeUngepruefte = false
+        if neuLaden { Task { await laden() } }
+    }
+
     /// Hamburg-Kartenausschnitt (fest, spart die Nominatim-Anfrage).
     static let hamburgBBox = (s: 53.39, w: 9.73, n: 53.74, o: 10.33)
 
@@ -206,59 +239,49 @@ struct RestaurantsView: View {
     @State private var zeigtScoreInfo = false
     @State private var kartenRegion: MKCoordinateRegion?
     @State private var suchtStandort = false
+    @State private var zeigtFilter = false
+    /// EIN Feld für Ort/Adresse UND Restaurantnamen. Solange die Eingabe nicht dem
+    /// geladenen Ort entspricht, läuft live die Namenssuche; Absenden entscheidet
+    /// (Namenstreffer → Name, sonst Ort geocodieren).
+    @State private var eingabe = ""
     @Environment(LocationService.self) private var location
 
     var body: some View {
         NavigationStack {
             VStack(spacing: Theme.Abstand.s) {
-                HStack(spacing: Theme.Abstand.s) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField("Stadt oder Adresse", text: $model.stadt)
-                            .submitLabel(.search)
-                            .autocorrectionDisabled()
-                            .onSubmit { stadtLaden() }
-                        // Kompass „In meiner Nähe" direkt im Feld (Stadt aus Standort).
-                        Button { standortSuchen() } label: {
-                            if suchtStandort {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Image(systemName: "location.fill").foregroundStyle(Theme.akzent)
-                            }
-                        }
-                        .disabled(suchtStandort)
-                        .accessibilityLabel("Stadt aus meinem Standort")
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 9)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-
-                    Button("Anzeigen") { stadtLaden() }
-                        .buttonStyle(.borderedProminent)
+                EinheitsSuchFeld(text: $eingabe, prompt: "Ort, Adresse oder Restaurant",
+                                 suchtStandort: suchtStandort,
+                                 absenden: { eingabeAbsenden() },
+                                 standort: { standortSuchen() },
+                                 loeschen: { eingabe = ""; model.suchtext = "" })
+                .onChange(of: eingabe) { _, neu in
+                    // Gleich dem geladenen Ort = keine Namenssuche (Feld zeigt nur, wo wir sind).
+                    model.suchtext = neu == model.stadt ? "" : neu
                 }
-                ScoreFilter(schwelle: $model.scoreSchwelle)
+                .onChange(of: model.stadt) { _, neu in eingabe = neu }
+
                 ChipZeile {
+                    FilterKnopfChip(anzahl: model.aktiveFilterAnzahl) { zeigtFilter = true }
                     if !Merkliste.shared.restaurants.isEmpty || model.nurGemerkte {
                         FilterToggleChip(symbol: "heart", text: "Gemerkt", an: $model.nurGemerkte)
                     }
-                    if location.standort != nil {
-                        UmkreisChip(maxMeter: $model.maxEntfernungMeter)
+                    if model.scoreSchwelle > 0 {
+                        AktivFilterChip(text: "ab \(model.scoreSchwelle) Punkten") { model.scoreSchwelle = 0 }
                     }
-                    if model.istHamburg {
-                        FilterToggleChip(symbol: "map", text: "Mehr Orte", an: $model.osmErgaenzen)
-                            .onChange(of: model.osmErgaenzen) { Task { await model.laden() } }
+                    if model.maxEntfernungMeter > 0 {
+                        AktivFilterChip(text: umkreisText(model.maxEntfernungMeter)) { model.maxEntfernungMeter = 0 }
                     }
-                    FilterToggleChip(symbol: "questionmark.circle", text: "auch ungeprüfte",
-                                     an: $model.zeigeUngepruefte)
-                        .onChange(of: model.zeigeUngepruefte) { Task { await model.laden() } }
+                    if model.istHamburg, !model.osmErgaenzen {
+                        AktivFilterChip(text: "nur geprüfte Liste") { model.osmErgaenzen = true }
+                    }
+                    if model.zeigeUngepruefte {
+                        AktivFilterChip(text: "auch ungeprüfte") { model.zeigeUngepruefte = false }
+                    }
                 }
-                Picker("Ansicht", selection: $zeigtKarte) {
-                    Label("Liste", systemImage: "list.bullet").tag(false)
-                    Label("Karte", systemImage: "map").tag(true)
-                }
-                .pickerStyle(.segmented)
+                .onChange(of: model.osmErgaenzen) { Task { await model.laden() } }
+                .onChange(of: model.zeigeUngepruefte) { Task { await model.laden() } }
 
-                BestandSucheFeld(text: $model.suchtext,
-                                 prompt: "Restaurant suchen – Name, bundesweit")
+                kontextZeile
 
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }
                 else if let fehler = model.fehler {
@@ -271,7 +294,7 @@ struct RestaurantsView: View {
                     ContentUnavailableView {
                         Label("Wo möchtest du essen?", systemImage: "fork.knife")
                     } description: {
-                        Text("Stadt oder Adresse eingeben – oder tippe auf \(Image(systemName: "location.fill")) im Suchfeld.")
+                        Text("Ort, Adresse oder Restaurantname eingeben – oder tippe auf \(Image(systemName: "location.fill")) im Suchfeld.")
                     }
                 }
                 else if zeigtKarte { karte } else { liste }
@@ -287,7 +310,13 @@ struct RestaurantsView: View {
                     // unten und führte sonst scheinbar auf zwei verschiedene Seiten.
                     Button("Bewertung erklärt", systemImage: "questionmark.circle") { zeigtScoreInfo = true }
                 }
+                ToolbarItem {
+                    // Karte/Liste als Umschalter oben rechts statt eigener Zeile im Kopf.
+                    Button(zeigtKarte ? "Liste zeigen" : "Karte zeigen",
+                           systemImage: zeigtKarte ? "list.bullet" : "map") { zeigtKarte.toggle() }
+                }
             }
+            .sheet(isPresented: $zeigtFilter) { filterSheet }
             .task {
                 // Nur beim ersten Erscheinen laden – nicht bei jeder Rückkehr
                 // aus der Detailansicht (sonst „Liste kurz weg / verschwindet“).
@@ -308,11 +337,85 @@ struct RestaurantsView: View {
         }
     }
 
-    /// Stadt laden und die Karte anschließend dorthin springen lassen.
-    private func stadtLaden() {
+    /// Absenden entscheidet, was die Eingabe ist: Gibt es Restaurants mit diesem
+    /// NAMEN (und sieht der Text nicht wie eine Stadt aus), bleibt die Namenssuche
+    /// stehen – sonst wird der Text als Ort/Adresse geocodiert und geladen.
+    private func eingabeAbsenden() {
+        tastaturSchliessen()
+        let q = eingabe.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return }
+        if model.namensTreffer(q) > 0, !model.siehtAusWieOrt(q) {
+            model.suchtext = q
+            return
+        }
+        alsOrtSuchen()
+    }
+
+    /// Eingabe ausdrücklich als Ort behandeln (auch aus der Kontextzeile erreichbar).
+    private func alsOrtSuchen() {
         tastaturSchliessen()
         kartenRegion = nil
+        model.suchtext = ""
+        model.stadt = eingabe.trimmingCharacters(in: .whitespaces)
         Task { await model.laden() }
+    }
+
+    private func umkreisText(_ meter: Double) -> String {
+        meter < 1000 ? "\(Int(meter)) m" : "\(Int(meter / 1000)) km"
+    }
+
+    /// Worauf sich die Liste bezieht + Trefferzahl; bei Namenssuche der Ausweg „als Ort suchen".
+    @ViewBuilder private var kontextZeile: some View {
+        let anzahl = model.gefiltert(standort: location.standort).count
+        if model.nurGemerkte {
+            KontextZeile(symbol: "heart.fill", text: "Merkliste · \(anzahl) gemerkt")
+        } else if !model.suchtext.trimmingCharacters(in: .whitespaces).isEmpty {
+            KontextZeile(symbol: "magnifyingglass",
+                         text: "Name „\(model.suchtext)“ · \(anzahl) Treffer") {
+                Button("Als Ort suchen") { alsOrtSuchen() }
+                    .font(.caption.weight(.semibold))
+            }
+        } else if !model.stadt.isEmpty {
+            let sortierung = location.standort != nil ? "nächste zuerst" : "beste zuerst"
+            KontextZeile(symbol: "mappin.circle.fill",
+                         text: "\(model.stadt) · \(sortierung) · \(anzahl) Treffer")
+        }
+    }
+
+    private var filterSheet: some View {
+        let anzahl = model.gefiltert(standort: location.standort).count
+        return FilterSheetRahmen(knopfText: "\(anzahl) Restaurants anzeigen",
+                                 zuruecksetzen: { model.filterZuruecksetzen() }) {
+            Section {
+                PunkteAuswahl(schwelle: $model.scoreSchwelle)
+            } header: {
+                Text("Mindestpunkte")
+            } footer: {
+                Text("Bewertung von 10 – „6+“ = ab 6 Punkten")
+            }
+            if location.standort != nil {
+                Section("Umkreis um meinen Standort") {
+                    Picker("Umkreis", selection: $model.maxEntfernungMeter) {
+                        Text("alle").tag(0.0)
+                        Text("1 km").tag(1000.0)
+                        Text("2 km").tag(2000.0)
+                        Text("5 km").tag(5000.0)
+                        Text("10 km").tag(10000.0)
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
+            Section {
+                if model.istHamburg {
+                    Toggle("Mehr Orte aus OpenStreetMap", systemImage: "map", isOn: $model.osmErgaenzen)
+                }
+                Toggle("Auch ungeprüfte zeigen", systemImage: "questionmark.circle", isOn: $model.zeigeUngepruefte)
+            } footer: {
+                Text(model.istHamburg
+                     ? "„Mehr Orte“ ergänzt die geprüfte Hamburg-Liste um Community-Einträge. „Ungeprüfte“ sind Restaurants ohne Angabe zur Barrierefreiheit (grau)."
+                     : "„Ungeprüfte“ sind Restaurants ohne Angabe zur Barrierefreiheit (grau) – braucht eine Live-Abfrage.")
+            }
+        }
     }
 
     /// „In meiner Nähe" – Stadt aus dem aktuellen Standort, robust (frischer Fix, Spinner).

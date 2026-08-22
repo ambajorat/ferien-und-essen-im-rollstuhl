@@ -43,6 +43,31 @@ final class FerienhaeuserModel {
         zielOrt = ""; zielKoordinate = nil
     }
 
+    // MARK: Ein Suchfeld für Zielort UND Unterkunftsname (1.6)
+
+    /// Gibt es Unterkünfte, deren Titel den Text enthält?
+    func namensTreffer(_ q: String) -> Int {
+        alle.lazy.filter { $0.titel.localizedCaseInsensitiveContains(q) }.prefix(50).count
+    }
+
+    /// Anzahl aktiver Feinfilter (für „Filter · n"). „Nur geeignete" ist Standard
+    /// und zählt nicht – die Abweichung davon schon.
+    var aktiveFilterAnzahl: Int {
+        var n = 0
+        if scoreSchwelle > 0 { n += 1 }
+        if typ != nil { n += 1 }
+        if minPersonen > 0 { n += 1 }
+        if maxFahrzeitMinuten > 0 { n += 1 }
+        if nurHaustier { n += 1 }
+        if !nurGeeignet { n += 1 }
+        return n
+    }
+
+    func filterZuruecksetzen() {
+        scoreSchwelle = 0; typ = nil; minPersonen = 0
+        maxFahrzeitMinuten = 0; nurHaustier = false; nurGeeignet = true
+    }
+
     func gefiltert(standort: CLLocation?) -> [Unterkunft] {
         let bezugspunkt = bezug(standort: standort)
         // Mit Bezugspunkt nach Nähe (Fahrzeit) sortieren, sonst nach Punkten.
@@ -109,25 +134,27 @@ struct FerienhaeuserView: View {
         span: .init(latitudeDelta: 4.5, longitudeDelta: 7.0))))
     @State private var kartenRegion: MKCoordinateRegion?
     @State private var suchtStandort = false
+    @State private var zeigtFilter = false
+    /// EIN Feld für Zielort UND Unterkunftsname: solange die Eingabe nicht dem
+    /// gesetzten Zielort entspricht, läuft live die Namenssuche; Absenden entscheidet.
+    @State private var eingabe = ""
     @Environment(LocationService.self) private var location
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
-                ortEingabe
-                standortZeile
-                ScoreFilter(schwelle: $model.scoreSchwelle)
-                filterZeile
-                Picker("Ansicht", selection: $zeigtKarte) {
-                    Label("Liste", systemImage: "list.bullet").tag(false)
-                    Label("Karte", systemImage: "map").tag(true)
+                EinheitsSuchFeld(text: $eingabe, prompt: "Zielort oder Unterkunft",
+                                 suchtStandort: suchtStandort,
+                                 absenden: { eingabeAbsenden() },
+                                 standort: { standortNutzen() },
+                                 loeschen: { eingabe = ""; model.suchtext = ""; model.zielortZuruecksetzen() })
+                .onChange(of: eingabe) { _, neu in
+                    model.suchtext = neu == model.zielOrt ? "" : neu
                 }
-                .pickerStyle(.segmented)
+                .onChange(of: model.zielOrt) { _, neu in eingabe = neu }
 
-                if !model.alle.isEmpty {
-                    BestandSucheFeld(text: $model.suchtext,
-                                     prompt: "In den Ergebnissen suchen")
-                }
+                filterZeile
+                kontextZeile
 
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }
                 else if let fehler = model.fehler {
@@ -141,8 +168,13 @@ struct FerienhaeuserView: View {
                 ToolbarItem {
                     Button("Unterkunft vorschlagen", systemImage: "plus") { zeigtVorschlag = true }
                 }
+                ToolbarItem {
+                    Button(zeigtKarte ? "Liste zeigen" : "Karte zeigen",
+                           systemImage: zeigtKarte ? "list.bullet" : "map") { zeigtKarte.toggle() }
+                }
             }
             .sheet(isPresented: $zeigtVorschlag) { UnterkunftVorschlagSheet() }
+            .sheet(isPresented: $zeigtFilter) { filterSheet }
             .task {
                 location.anfordern()     // falls beim App-Start noch nicht erteilt
                 // Nur beim ersten Erscheinen laden – nicht bei jeder Rückkehr
@@ -152,45 +184,24 @@ struct FerienhaeuserView: View {
         }
     }
 
-    /// Zielort eingeben – Fahrzeiten & Sortierung beziehen sich dann darauf.
-    private var ortEingabe: some View {
-        HStack(spacing: Theme.Abstand.s) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Zielort (z. B. Ostsee, Hamburg)", text: $model.zielOrt)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .onSubmit { sucheOrt() }
-                if !model.zielOrt.isEmpty {
-                    Button { model.zielortZuruecksetzen() } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                    }
-                    .accessibilityLabel("Zielort löschen")
-                } else {
-                    // Kompass „mein Standort" direkt im Feld (Fahrzeiten ab GPS).
-                    Button { standortNutzen() } label: {
-                        if suchtStandort {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "location.fill").foregroundStyle(Theme.akzent)
-                        }
-                    }
-                    .disabled(suchtStandort)
-                    .accessibilityLabel("Meinen Standort verwenden")
-                }
-            }
-            .padding(.horizontal, 10).padding(.vertical, 9)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-
-            Button("Suchen") { sucheOrt() }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.zielOrt.trimmingCharacters(in: .whitespaces).isEmpty || model.suchtOrt)
+    /// Absenden: Unterkünfte mit diesem Namen → Namenssuche bleibt; sonst Zielort.
+    private func eingabeAbsenden() {
+        tastaturSchliessen()
+        let q = eingabe.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return }
+        if model.namensTreffer(q) > 0 {
+            model.suchtext = q
+            return
         }
+        sucheOrt()
     }
 
+    /// Eingabe ausdrücklich als Zielort behandeln (Fahrzeiten & Sortierung ab dort).
     private func sucheOrt() {
         tastaturSchliessen()
         kartenRegion = nil          // Karte an den neuen Zielort springen lassen
+        model.suchtext = ""
+        model.zielOrt = eingabe.trimmingCharacters(in: .whitespaces)
         Task {
             await model.sucheZielort()
             if let z = model.zielKoordinate {
@@ -216,85 +227,109 @@ struct FerienhaeuserView: View {
         }
     }
 
-    /// Zeigt, worauf sich die Fahrzeiten gerade beziehen.
-    @ViewBuilder private var standortZeile: some View {
-        HStack(spacing: 6) {
-            // Sagt klar, WAS die Liste zeigt und WORAUF sich die Reihenfolge bezieht –
-            // sonst ist bei leerem Zielort-Feld unklar, ob man schon Ergebnisse sieht.
-            if model.zielKoordinate != nil {
-                Image(systemName: "mappin.circle.fill").foregroundStyle(Theme.akzent)
-                Text("Nächste zu „\(model.zielOrt)“ zuerst")
-            } else if location.standort != nil {
-                Image(systemName: "location.fill").foregroundStyle(Theme.akzent)
-                Text("Alle Unterkünfte – nächste zu deinem Standort zuerst")
-            } else if location.status == .denied || location.status == .restricted {
-                Image(systemName: "location.slash").foregroundStyle(.secondary)
-                Text("Alle Unterkünfte – Zielort eingeben für Fahrzeiten")
-                Spacer()
+    /// Worauf sich Fahrzeiten & Reihenfolge beziehen + Trefferzahl. Bei Namenssuche
+    /// der Ausweg „Als Ort suchen".
+    @ViewBuilder private var kontextZeile: some View {
+        let anzahl = model.gefiltert(standort: location.standort).count
+        let treffer = "\(anzahl) Unterkünfte"
+        if model.nurGemerkte {
+            KontextZeile(symbol: "heart.fill", text: "Merkliste · \(anzahl) gemerkt")
+        } else if !model.suchtext.trimmingCharacters(in: .whitespaces).isEmpty {
+            KontextZeile(symbol: "magnifyingglass", text: "Name „\(model.suchtext)“ · \(anzahl) Treffer") {
+                Button("Als Ort suchen") { sucheOrt() }
+                    .font(.caption.weight(.semibold))
+            }
+        } else if model.zielKoordinate != nil {
+            KontextZeile(symbol: "mappin.circle.fill", text: "Nächste zu „\(model.zielOrt)“ zuerst · \(treffer)")
+        } else if location.standort != nil {
+            KontextZeile(symbol: "location.fill", text: "Nächste zu deinem Standort zuerst · \(treffer)")
+        } else if location.status == .denied || location.status == .restricted {
+            KontextZeile(symbol: "location.slash", text: "Zielort eingeben für Fahrzeiten · \(treffer)") {
                 Button("Einstellungen") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }
                 }
-            } else {
-                Image(systemName: "location.slash").foregroundStyle(.secondary)
-                Text("Alle Unterkünfte – Standort wird ermittelt …")
+                .font(.caption.weight(.semibold))
             }
-            Spacer(minLength: 0)
+        } else {
+            KontextZeile(symbol: "location.slash", text: "Standort wird ermittelt … · \(treffer)")
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
     }
 
+    /// Filter-Knopf, Gemerkt, dahinter die aktiven Filter als entfernbare Chips.
     private var filterZeile: some View {
         ChipZeile {
+            FilterKnopfChip(anzahl: model.aktiveFilterAnzahl) { zeigtFilter = true }
             if !Merkliste.shared.unterkuenfte.isEmpty || model.nurGemerkte {
                 FilterToggleChip(symbol: "heart", text: "Gemerkt", an: $model.nurGemerkte)
             }
-            FilterMenuChip(symbol: "house",
-                           text: model.typ.map { typLabel($0) } ?? "Typ",
-                           aktiv: model.typ != nil) {
-                Button("Alle Typen") { model.typ = nil }
-                Button("Ferienhäuser") { model.typ = "ferienhaus" }
-                Button("Ferienwohnungen") { model.typ = "ferienwohnung" }
-                Button("Hotels") { model.typ = "hotel" }
-                Button("Sonstiges") { model.typ = "sonstiges" }
+            // „Nur geeignete" ist Standard – als Chip sichtbar, damit klar ist, warum
+            // nicht alle 4.000+ erscheinen; Entfernen zeigt alle.
+            if model.nurGeeignet {
+                AktivFilterChip(text: "nur geeignete") { model.nurGeeignet = false }
+            } else {
+                AktivFilterChip(text: "auch ungeeignete") { model.nurGeeignet = true }
             }
-            FilterMenuChip(symbol: "person.2",
-                           text: model.minPersonen == 0 ? "Personen" : "\(model.minPersonen)+ Pers.",
-                           aktiv: model.minPersonen != 0) {
-                Button("egal") { model.minPersonen = 0 }
-                ForEach([2, 4, 6, 8], id: \.self) { n in
-                    Button("\(n)+ Personen") { model.minPersonen = n }
-                }
+            if model.scoreSchwelle > 0 {
+                AktivFilterChip(text: "ab \(model.scoreSchwelle) Punkten") { model.scoreSchwelle = 0 }
             }
-            FilterMenuChip(symbol: "car",
-                           text: model.maxFahrzeitMinuten == 0 ? "Fahrzeit" : "≤ \(model.maxFahrzeitMinuten / 60) h",
-                           aktiv: model.maxFahrzeitMinuten != 0) {
-                Button("egal") { model.maxFahrzeitMinuten = 0 }
-                ForEach([2, 3, 4, 6], id: \.self) { h in
-                    Button("≤ \(h) h") { model.maxFahrzeitMinuten = h * 60 }
-                }
+            if let typ = model.typ {
+                AktivFilterChip(text: typLabel(typ)) { model.typ = nil }
             }
-            // Seltener geänderte Schalter in EINEM Menü → Kopf bleibt eine Reihe.
-            // „Geeignet" ist Standard (Kern der App); der Chip zeigt, wenn davon abgewichen wird.
-            FilterMenuChip(symbol: "slider.horizontal.3",
-                           text: mehrText,
-                           aktiv: !model.nurGeeignet || model.nurHaustier) {
-                Toggle("Nur rollstuhlgeeignete", systemImage: "figure.roll", isOn: $model.nurGeeignet)
-                Toggle("Haustier erlaubt", systemImage: "pawprint", isOn: $model.nurHaustier)
+            if model.minPersonen > 0 {
+                AktivFilterChip(text: "\(model.minPersonen)+ Personen") { model.minPersonen = 0 }
             }
-            .accessibilityLabel("Weitere Filter")
+            if model.maxFahrzeitMinuten > 0 {
+                AktivFilterChip(text: "≤ \(model.maxFahrzeitMinuten / 60) h Fahrt") { model.maxFahrzeitMinuten = 0 }
+            }
+            if model.nurHaustier {
+                AktivFilterChip(text: "Haustier erlaubt") { model.nurHaustier = false }
+            }
         }
     }
 
-    /// Text des „Mehr"-Chips: benennt aktive Abweichungen vom Standard.
-    private var mehrText: String {
-        switch (model.nurGeeignet, model.nurHaustier) {
-        case (true, false): "Mehr"
-        case (true, true): "Haustier"
-        case (false, false): "Alle"
-        case (false, true): "Alle · Haustier"
+    private var filterSheet: some View {
+        let anzahl = model.gefiltert(standort: location.standort).count
+        return FilterSheetRahmen(knopfText: "\(anzahl) Unterkünfte anzeigen",
+                                 zuruecksetzen: { model.filterZuruecksetzen() }) {
+            Section {
+                Toggle("Nur rollstuhlgeeignete", systemImage: "figure.roll", isOn: $model.nurGeeignet)
+                Toggle("Haustier erlaubt", systemImage: "pawprint", isOn: $model.nurHaustier)
+            }
+            Section {
+                PunkteAuswahl(schwelle: $model.scoreSchwelle)
+            } header: {
+                Text("Mindestpunkte")
+            } footer: {
+                Text("Bewertung von 10 – „6+“ = ab 6 Punkten")
+            }
+            Section("Unterkunft") {
+                Picker("Typ", selection: $model.typ) {
+                    Text("Alle Typen").tag(String?.none)
+                    Text("Ferienhäuser").tag(String?.some("ferienhaus"))
+                    Text("Ferienwohnungen").tag(String?.some("ferienwohnung"))
+                    Text("Hotels").tag(String?.some("hotel"))
+                    Text("Sonstiges").tag(String?.some("sonstiges"))
+                }
+                Picker("Personen", selection: $model.minPersonen) {
+                    Text("egal").tag(0)
+                    ForEach([2, 4, 6, 8], id: \.self) { Text("\($0)+ Personen").tag($0) }
+                }
+            }
+            if model.bezug(standort: location.standort) != nil {
+                Section {
+                    Picker("Höchstens", selection: $model.maxFahrzeitMinuten) {
+                        Text("egal").tag(0)
+                        ForEach([2, 3, 4, 6], id: \.self) { Text("≤ \($0) h").tag($0 * 60) }
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Fahrzeit")
+                } footer: {
+                    Text(model.zielKoordinate != nil ? "Ab „\(model.zielOrt)“" : "Ab deinem Standort")
+                }
+            }
         }
     }
 
