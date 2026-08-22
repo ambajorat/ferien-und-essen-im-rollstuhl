@@ -42,15 +42,18 @@ final class RestaurantsModel {
                     || (r.district ?? "").localizedCaseInsensitiveContains(q)
             })
         }
-        // Suche geht über den ganzen geladenen Bestand – Punkte- und Entfernungs-
-        // Filter werden dann ignoriert, damit man einen Eintrag immer findet.
+        // Namenssuche über den GESAMTEN Bestand (bundesweit), nicht nur den Umkreis –
+        // Punkte-/Entfernungsfilter werden ignoriert, damit man einen Eintrag immer findet.
+        // Nächste zuerst; ohne Standort nach Punkten. Auf 200 Treffer begrenzt.
         if !q.isEmpty {
-            return sortiere(restaurants.filter { r in
+            let basis = bestandKomplett.isEmpty ? restaurants : bestandKomplett
+            let treffer = basis.filter { r in
                 r.name.localizedCaseInsensitiveContains(q)
-                || (r.district ?? "").localizedCaseInsensitiveContains(q)
-                || (r.adresse ?? "").localizedCaseInsensitiveContains(q)
-                || (r.notiz ?? "").localizedCaseInsensitiveContains(q)
-            })
+                || (q.count >= 4 && ((r.district ?? "").localizedCaseInsensitiveContains(q)
+                    || (r.adresse ?? "").localizedCaseInsensitiveContains(q)
+                    || r.stadt.localizedCaseInsensitiveContains(q)))
+            }
+            return Array(sortiere(treffer).prefix(200))
         }
 
         return sortiere(restaurants
@@ -68,6 +71,18 @@ final class RestaurantsModel {
     var zeigeUngepruefte = false
     /// Nur die Merkliste zeigen (gespeicherte Restaurants, ortsunabhängig).
     var nurGemerkte = false
+    /// Kompletter Bestand (Hamburg-Liste + bundesweiter Feed) für die Namenssuche –
+    /// damit man „Bullerei" findet, ohne erst Hamburg zu laden.
+    var bestandKomplett: [Restaurant] = []
+
+    func bestandLaden() async {
+        guard bestandKomplett.isEmpty else { return }
+        async let kuratiert = (try? CuratedDataService.hamburgRestaurants()) ?? []
+        async let feed = RestaurantFeed.shared.alle() ?? []
+        let (k, f) = await (kuratiert, feed)
+        let ids = Set(k.map(\.id))
+        bestandKomplett = k + f.filter { !ids.contains($0.id) }
+    }
     var istHamburg: Bool { stadt.lowercased().contains("hamburg") }
 
     /// Hamburg-Kartenausschnitt (fest, spart die Nominatim-Anfrage).
@@ -103,6 +118,7 @@ final class RestaurantsModel {
     func laden() async {
         // Ohne Ort nichts laden (Startzustand) – die View zeigt dann den Hinweis.
         guard !stadt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        Task { await bestandLaden() }
         ladeGeneration += 1
         let generation = ladeGeneration
         func aktuell() -> Bool { generation == ladeGeneration }
@@ -236,16 +252,15 @@ struct RestaurantsView: View {
                 }
                 .pickerStyle(.segmented)
 
-                if !model.restaurants.isEmpty {
-                    BestandSucheFeld(text: $model.suchtext,
-                                     prompt: "In den Ergebnissen suchen")
-                }
+                BestandSucheFeld(text: $model.suchtext,
+                                 prompt: "Restaurant suchen – Name, bundesweit")
 
                 if model.laedt { ProgressView().frame(maxHeight: .infinity) }
                 else if let fehler = model.fehler {
                     ContentUnavailableView(fehler, systemImage: "exclamationmark.triangle")
                 }
-                else if model.restaurants.isEmpty,
+                else if model.restaurants.isEmpty, !model.nurGemerkte,
+                        model.suchtext.trimmingCharacters(in: .whitespaces).isEmpty,
                         model.stadt.trimmingCharacters(in: .whitespaces).isEmpty {
                     // Startzustand ohne Standort-Freigabe: freundlich zur Eingabe einladen.
                     ContentUnavailableView {
@@ -271,6 +286,7 @@ struct RestaurantsView: View {
             .task {
                 // Nur beim ersten Erscheinen laden – nicht bei jeder Rückkehr
                 // aus der Detailansicht (sonst „Liste kurz weg / verschwindet“).
+                Task { await model.bestandLaden() }   // Namenssuche sofort möglich
                 guard model.restaurants.isEmpty else { return }
                 if model.stadt.isEmpty {
                     // Erststart: Standort versuchen; ohne Freigabe bleibt das
