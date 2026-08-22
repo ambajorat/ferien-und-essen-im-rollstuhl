@@ -35,6 +35,7 @@ def belege_kandidaten():
         "osm_freigabe": "eq.true",
         "freigegeben": "eq.true",
         "osm_push": "eq.false",
+        "restaurant_key": "not.like.unterkunft:*",   # Unterkunfts-Belege haben keinen OSM-Bezug
         "order": "created_at.desc",
     })
 
