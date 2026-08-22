@@ -81,7 +81,7 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
             OsmKarte(gefiltert.map { KartenPunkt(it.lat, it.lon, it.name, it.eignung == "barrierefrei") },
                 z.first, z.second, zoom = 14.5)
         } else {
-            BestandSucheFeld(suchtext) { suchtext = it }
+            BestandSucheFeld(suchtext, { suchtext = it })
             val n = orte.count { it.art == "toilette" } to orte.count { it.art == "parkplatz" }
             Text("${n.first} Toiletten · ${n.second} Parkplätze · ${orte.count { it.art == "hotel" }} Hotels im Umkreis",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,

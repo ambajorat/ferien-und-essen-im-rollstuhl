@@ -105,10 +105,10 @@ fun OrtSuchFeld(
 }
 
 @Composable
-fun BestandSucheFeld(wert: String, onWert: (String) -> Unit) {
+fun BestandSucheFeld(wert: String, onWert: (String) -> Unit, hinweis: String = "In den Ergebnissen suchen") {
     OutlinedTextField(
         value = wert, onValueChange = onWert,
-        placeholder = { Text("In den Ergebnissen suchen") },
+        placeholder = { Text(hinweis) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         singleLine = true, shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth(),

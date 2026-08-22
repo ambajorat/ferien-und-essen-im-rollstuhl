@@ -38,6 +38,17 @@ class Feeds(private val context: Context) {
     @Volatile private var unterkuenfteAlle: List<Unterkunft>? = null
     @Volatile private var orteAlle: List<BarriereOrt>? = null
 
+    /** Bereits geladener Bestand (synchron) – für die Namenssuche über alles. */
+    val bestandKomplett: List<Restaurant> get() {
+        val k = hamburgKuratiert ?: emptyList()
+        // OSM-Dubletten der kuratierten Einträge raus (ähnlicher Name, < 150 m; nur Hamburg-Umkreis)
+        return k + (restaurantsAlle ?: emptyList()).filter { o ->
+            if (o.lat !in 53.39..53.74 || o.lon !in 9.73..10.33) true
+            else k.none { c -> haversineM(c.lat, c.lon, o.lat, o.lon) < 150 &&
+                (c.name.contains(o.name, true) || o.name.contains(c.name, true)) }
+        }
+    }
+
     /** Lädt den Feed in die Cache-Datei (Stream, kein Riesen-String) und liefert die Datei;
      *  bei Netzfehler die letzte Kopie. Dekodiert wird per Stream direkt aus der Datei –
      *  spart auf Handys mit kleinem Heap die Hälfte des Speichers (21-MB-Feed!). */

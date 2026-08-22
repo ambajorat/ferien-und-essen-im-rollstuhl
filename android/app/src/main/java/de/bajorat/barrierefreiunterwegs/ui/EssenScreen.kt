@@ -100,18 +100,26 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
         AnsichtUmschalter(zeigeKarte) { zeigeKarte = it }
         Spacer(Modifier.height(8.dp))
 
-        val basis = if (nurGemerkte) merk.restaurants.value else liste
+        val q = suchtext.trim()
+        // Namenssuche über den GESAMTEN Bestand (bundesweit), nicht nur den Umkreis.
+        val basis = when {
+            nurGemerkte -> merk.restaurants.value
+            q.isNotEmpty() -> feeds.bestandKomplett.ifEmpty { liste }
+            else -> liste
+        }
+        val bezug = zentrum ?: standort
         val gefiltert = basis
-            .filter { nurGemerkte || schwelle == 0 || (it.score ?: 0.0) >= schwelle }
+            .filter { nurGemerkte || q.isNotEmpty() || schwelle == 0 || (it.score ?: 0.0) >= schwelle }
             .filter {
-                suchtext.isBlank() || it.name.contains(suchtext, true)
-                    || (it.district ?: "").contains(suchtext, true)
+                q.isEmpty() || it.name.contains(q, true)
+                    || (q.length >= 4 && ((it.district ?: "").contains(q, true) || it.stadt.contains(q, true)))
             }
             .sortedWith(compareBy { r ->
-                zentrum?.let { haversineM(it.first, it.second, r.lat, r.lon) } ?: -(r.score ?: 0.0)
+                bezug?.let { haversineM(it.first, it.second, r.lat, r.lon) } ?: -(r.score ?: 0.0)
             })
+            .take(if (q.isNotEmpty()) 200 else Int.MAX_VALUE)
 
-        if (!geladen && !nurGemerkte) {
+        if (!geladen && !nurGemerkte && q.isEmpty()) {
             LeerHinweis("Wo möchtest du essen?",
                 "Stadt oder Adresse eingeben – oder tippe auf den Standort-Pfeil im Suchfeld.")
         } else if (zeigeKarte) {
@@ -119,11 +127,11 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
                 OsmKarte(gefiltert.map { KartenPunkt(it.lat, it.lon, it.name, it.istGruen) }, z.first, z.second)
             }
         } else {
-            BestandSucheFeld(suchtext) { suchtext = it }
+            BestandSucheFeld(suchtext, { suchtext = it }, "Restaurant suchen – Name, bundesweit")
             Spacer(Modifier.height(4.dp))
             LazyColumn {
                 items(gefiltert, key = { it.id }) { r ->
-                    RestaurantZeile(r, zentrum) { detail = r }
+                    RestaurantZeile(r, bezug) { detail = r }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 if (gefiltert.isEmpty()) item {

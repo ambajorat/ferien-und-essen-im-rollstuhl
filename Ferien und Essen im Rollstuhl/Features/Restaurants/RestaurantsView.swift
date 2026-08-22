@@ -80,8 +80,13 @@ final class RestaurantsModel {
         async let kuratiert = (try? CuratedDataService.hamburgRestaurants()) ?? []
         async let feed = RestaurantFeed.shared.alle() ?? []
         let (k, f) = await (kuratiert, feed)
-        let ids = Set(k.map(\.id))
-        bestandKomplett = k + f.filter { !ids.contains($0.id) }
+        // OSM-Dubletten der kuratierten Einträge (ähnlicher Name, < 150 m) raus –
+        // sonst erscheint „Bullerei" zweimal. Nur Hamburg-Umkreis prüfen (schnell).
+        let hh = Self.hamburgBBox
+        bestandKomplett = k + f.filter { o in
+            guard o.lat >= hh.s, o.lat <= hh.n, o.lon >= hh.w, o.lon <= hh.o else { return true }
+            return !k.contains { $0.istWahrscheinlichDasselbe(wie: o) }
+        }
     }
     var istHamburg: Bool { stadt.lowercased().contains("hamburg") }
 

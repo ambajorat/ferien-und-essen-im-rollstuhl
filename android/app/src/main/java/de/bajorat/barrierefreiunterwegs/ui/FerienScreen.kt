@@ -89,7 +89,7 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
                 label = { Text("Haustier") })
         }
         Spacer(Modifier.height(6.dp))
-        BestandSucheFeld(suchtext) { suchtext = it }
+        BestandSucheFeld(suchtext, { suchtext = it })
         Spacer(Modifier.height(4.dp))
 
         val gefiltert = alle
