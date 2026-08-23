@@ -19,8 +19,20 @@ final class RestaurantsModel {
         center: .init(latitude: 53.55, longitude: 9.99),
         span: .init(latitudeDelta: 0.15, longitudeDelta: 0.25)))
 
+    /// Mittelpunkt des geladenen Orts (geocodiert bzw. Hamburg-City) und ob der Ort
+    /// aus dem GPS-Standort kam (dann zählt der Standort, sonst der gesuchte Ort).
+    var zentrum: CLLocation?
+    var ortAusStandort = false
+
+    /// Bezugspunkt für Sortierung, Entfernung und Umkreis: Ist ein Ort eingegeben,
+    /// zählt der GESUCHTE Ort („Hamburg" → Hamburg, nicht Pinneberg); beim
+    /// Standort-Pfeil der aktuelle Standort. Jeweils mit Fallback.
+    func bezug(standort: CLLocation?) -> CLLocation? {
+        ortAusStandort ? (standort ?? zentrum) : (zentrum ?? standort)
+    }
+
     /// Filtert nach Punkten, Quelle, Volltext und Entfernung; sortiert nach Nähe
-    /// (falls Standort vorhanden), sonst nach Punkten.
+    /// zum Bezugspunkt (falls vorhanden), sonst nach Punkten.
     func gefiltert(standort: CLLocation?) -> [Restaurant] {
         // Mit Standort nach Nähe sortieren, sonst nach Punkten.
         func sortiere(_ liste: [Restaurant]) -> [Restaurant] {
@@ -129,6 +141,8 @@ final class RestaurantsModel {
     /// „In meiner Nähe“: Standort → Ortsname (Reverse-Geocoding) → laden.
     func ladenFuerStandort(_ standort: CLLocation) async {
         if let ort = await Self.stadtName(fuer: standort) { stadt = ort }
+        ortAusStandort = true
+        zentrum = standort
         // Karte direkt auf den aktuellen Standort zentrieren.
         kamera = .region(.init(center: standort.coordinate,
                                span: .init(latitudeDelta: 0.08, longitudeDelta: 0.08)))
@@ -165,6 +179,7 @@ final class RestaurantsModel {
         defer { if aktuell() { laedt = false; ergaenzeOSM = false } }
         do {
             if istHamburg {
+                if !ortAusStandort { zentrum = CLLocation(latitude: 53.5503, longitude: 9.9937) }
                 let kuratiert = try await CuratedDataService.hamburgRestaurants()
                 guard aktuell() else { return }
                 restaurants = kuratiert
@@ -200,6 +215,7 @@ final class RestaurantsModel {
                     return
                 }
                 guard aktuell() else { return }
+                if !ortAusStandort { zentrum = CLLocation(latitude: p.latitude, longitude: p.longitude) }
                 // ~6 km Halbkante; Längengrad wegen der Breite (~51°N) weiter fassen.
                 let dLat = 0.055, dLon = 0.085
                 let box = (s: p.latitude - dLat, w: p.longitude - dLon,
@@ -245,6 +261,9 @@ struct RestaurantsView: View {
     /// (Namenstreffer → Name, sonst Ort geocodieren).
     @State private var eingabe = ""
     @Environment(LocationService.self) private var location
+
+    /// Gesuchter Ort oder GPS – siehe `RestaurantsModel.bezug`.
+    private var bezug: CLLocation? { model.bezug(standort: location.standort) }
 
     var body: some View {
         NavigationStack {
@@ -361,6 +380,7 @@ struct RestaurantsView: View {
         tastaturSchliessen()
         kartenRegion = nil
         model.suchtext = ""
+        model.ortAusStandort = false
         model.stadt = eingabe.trimmingCharacters(in: .whitespaces)
         Task { await model.laden() }
     }
@@ -371,7 +391,7 @@ struct RestaurantsView: View {
 
     /// Worauf sich die Liste bezieht + Trefferzahl; bei Namenssuche der Ausweg „als Ort suchen".
     @ViewBuilder private var kontextZeile: some View {
-        let anzahl = model.gefiltert(standort: location.standort).count
+        let anzahl = model.gefiltert(standort: bezug).count
         if model.nurGemerkte {
             KontextZeile(symbol: "heart.fill", text: "Merkliste · \(anzahl) gemerkt")
         } else if !model.suchtext.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -381,14 +401,14 @@ struct RestaurantsView: View {
                     .font(.caption.weight(.semibold))
             }
         } else if !model.stadt.isEmpty {
-            let sortierung = location.standort != nil ? "nächste zuerst" : "beste zuerst"
+            let sortierung = bezug == nil ? "beste zuerst" : "nächste zuerst"
             KontextZeile(symbol: "mappin.circle.fill",
                          text: "\(model.stadt) · \(sortierung) · \(anzahl) Treffer")
         }
     }
 
     private var filterSheet: some View {
-        let anzahl = model.gefiltert(standort: location.standort).count
+        let anzahl = model.gefiltert(standort: bezug).count
         return FilterSheetRahmen(knopfText: anzahl == 1 ? "1 Restaurant anzeigen" : "\(anzahl) Restaurants anzeigen",
                                  zuruecksetzen: { model.filterZuruecksetzen() }) {
             Section {
@@ -398,8 +418,8 @@ struct RestaurantsView: View {
             } footer: {
                 Text("Bewertung von 10 – „6+“ = ab 6 Punkten")
             }
-            if location.standort != nil {
-                Section("Umkreis um meinen Standort") {
+            if bezug != nil {
+                Section(model.ortAusStandort ? "Umkreis um meinen Standort" : "Umkreis um „\(model.stadt)“") {
                     Picker("Umkreis", selection: $model.maxEntfernungMeter) {
                         Text("alle").tag(0.0)
                         Text("1 km").tag(1000.0)
@@ -447,7 +467,7 @@ struct RestaurantsView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            ForEach(model.gefiltert(standort: location.standort)) { r in
+            ForEach(model.gefiltert(standort: bezug)) { r in
             NavigationLink(value: r) {
                 HStack(spacing: Theme.Abstand.m) {
                     ScoreBadge(score: r.score)
@@ -455,7 +475,7 @@ struct RestaurantsView: View {
                         Text(r.name).font(.headline)
                         HStack(spacing: Theme.Abstand.s) {
                             Text(r.quelle.label)
-                            if let dist = r.entfernungText(von: location.standort) {
+                            if let dist = r.entfernungText(von: bezug) {
                                 Label(dist, systemImage: "location.fill")
                                     .foregroundStyle(Theme.akzent)
                             }
@@ -487,7 +507,7 @@ struct RestaurantsView: View {
 
     private var karte: some View {
         Map(position: $model.kamera) {
-            ForEach(model.gefiltert(standort: location.standort)) { r in
+            ForEach(model.gefiltert(standort: bezug)) { r in
                 Annotation(r.name, coordinate: r.koordinate) {
                     NavigationLink(value: r) {
                         ScoreBadge(score: r.score)
