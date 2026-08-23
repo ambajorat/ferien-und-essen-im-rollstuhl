@@ -261,20 +261,25 @@ struct RestaurantsView: View {
                 .onChange(of: model.stadt) { _, neu in eingabe = neu }
 
                 ChipZeile {
-                    FilterKnopfChip(anzahl: model.aktiveFilterAnzahl) { zeigtFilter = true }
+                    // Merkliste ignoriert die Feinfilter → Knopf und aktive Chips dort ausblenden.
+                    if !model.nurGemerkte {
+                        FilterKnopfChip(anzahl: model.aktiveFilterAnzahl) { zeigtFilter = true }
+                    }
                     if !Merkliste.shared.restaurants.isEmpty || model.nurGemerkte {
                         FilterToggleChip(symbol: "heart", text: "Gemerkt", an: $model.nurGemerkte)
                     }
-                    if model.scoreSchwelle > 0 {
+                    if model.nurGemerkte {
+                        // nichts weiter
+                    } else if model.scoreSchwelle > 0 {
                         AktivFilterChip(text: "ab \(model.scoreSchwelle) Punkten") { model.scoreSchwelle = 0 }
                     }
-                    if model.maxEntfernungMeter > 0 {
+                    if model.maxEntfernungMeter > 0, !model.nurGemerkte {
                         AktivFilterChip(text: umkreisText(model.maxEntfernungMeter)) { model.maxEntfernungMeter = 0 }
                     }
-                    if model.istHamburg, !model.osmErgaenzen {
+                    if model.istHamburg, !model.osmErgaenzen, !model.nurGemerkte {
                         AktivFilterChip(text: "nur geprüfte Liste") { model.osmErgaenzen = true }
                     }
-                    if model.zeigeUngepruefte {
+                    if model.zeigeUngepruefte, !model.nurGemerkte {
                         AktivFilterChip(text: "auch ungeprüfte") { model.zeigeUngepruefte = false }
                     }
                 }
@@ -384,7 +389,7 @@ struct RestaurantsView: View {
 
     private var filterSheet: some View {
         let anzahl = model.gefiltert(standort: location.standort).count
-        return FilterSheetRahmen(knopfText: "\(anzahl) Restaurants anzeigen",
+        return FilterSheetRahmen(knopfText: anzahl == 1 ? "1 Restaurant anzeigen" : "\(anzahl) Restaurants anzeigen",
                                  zuruecksetzen: { model.filterZuruecksetzen() }) {
             Section {
                 PunkteAuswahl(schwelle: $model.scoreSchwelle)

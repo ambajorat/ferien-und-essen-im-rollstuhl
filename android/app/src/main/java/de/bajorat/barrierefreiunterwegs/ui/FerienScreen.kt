@@ -86,18 +86,22 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
         val aktiveFilter = listOf(schwelle > 0, typ.isNotEmpty(), minPersonen > 0,
             maxFahrzeitMin > 0, nurHaustier, !nurGeeignete).count { it }
         ChipZeile {
-            FilterKnopfChip(aktiveFilter) { zeigeFilter = true }
+            // Merkliste ignoriert die Feinfilter → Knopf und aktive Chips dort ausblenden.
+            if (!nurGemerkte) FilterKnopfChip(aktiveFilter) { zeigeFilter = true }
             if (merk.unterkuenfte.value.isNotEmpty() || nurGemerkte)
                 FilterChip(selected = nurGemerkte, onClick = { nurGemerkte = !nurGemerkte },
                     label = { Text(if (nurGemerkte) "♥ Gemerkt" else "♡ Gemerkt") })
             // „Nur geeignete" ist Standard – als Chip sichtbar, damit klar ist, warum nicht alle erscheinen.
-            if (nurGeeignete) AktivFilterChip("nur geeignete") { nurGeeignete = false }
+            if (nurGemerkte) Unit
+            else if (nurGeeignete) AktivFilterChip("nur geeignete") { nurGeeignete = false }
             else AktivFilterChip("auch ungeeignete") { nurGeeignete = true }
-            if (schwelle > 0) AktivFilterChip("ab $schwelle Punkten") { schwelle = 0 }
-            if (typ.isNotEmpty()) AktivFilterChip(typLabel(typ)) { typ = "" }
-            if (minPersonen > 0) AktivFilterChip("$minPersonen+ Personen") { minPersonen = 0 }
-            if (maxFahrzeitMin > 0) AktivFilterChip("≤ ${maxFahrzeitMin / 60} h Fahrt") { maxFahrzeitMin = 0 }
-            if (nurHaustier) AktivFilterChip("Haustier erlaubt") { nurHaustier = false }
+            if (!nurGemerkte) {
+                if (schwelle > 0) AktivFilterChip("ab $schwelle Punkten") { schwelle = 0 }
+                if (typ.isNotEmpty()) AktivFilterChip(typLabel(typ)) { typ = "" }
+                if (minPersonen > 0) AktivFilterChip("$minPersonen+ Personen") { minPersonen = 0 }
+                if (maxFahrzeitMin > 0) AktivFilterChip("≤ ${maxFahrzeitMin / 60} h Fahrt") { maxFahrzeitMin = 0 }
+                if (nurHaustier) AktivFilterChip("Haustier erlaubt") { nurHaustier = false }
+            }
         }
 
         val gefiltert = alle
@@ -121,7 +125,7 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
                     ?: -((u.score ?: 0.0).toInt())
             })
 
-        val treffer = "${gefiltert.size} Unterkünfte"
+        val treffer = if (gefiltert.size == 1) "1 Unterkunft" else "${gefiltert.size} Unterkünfte"
         when {
             nurGemerkte -> KontextZeile("Merkliste · ${gefiltert.size} gemerkt")
             suchtext.isNotBlank() -> KontextZeile("Name „${suchtext.trim()}“ · ${gefiltert.size} Treffer", "Als Ort suchen") { alsOrtSuchen() }
@@ -131,7 +135,7 @@ fun FerienScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnford
         }
         Spacer(Modifier.height(4.dp))
 
-        if (zeigeFilter) FilterSheet("${gefiltert.size} Unterkünfte anzeigen",
+        if (zeigeFilter) FilterSheet(if (gefiltert.size == 1) "1 Unterkunft anzeigen" else "${gefiltert.size} Unterkünfte anzeigen",
             onZuruecksetzen = { schwelle = 0; typ = ""; minPersonen = 0; maxFahrzeitMin = 0; nurHaustier = false; nurGeeignete = true },
             onClose = { zeigeFilter = false }) {
             SchalterZeile("Nur rollstuhlgeeignete", nurGeeignete) { nurGeeignete = it }

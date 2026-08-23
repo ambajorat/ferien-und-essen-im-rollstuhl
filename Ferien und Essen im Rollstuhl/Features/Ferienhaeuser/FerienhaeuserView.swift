@@ -231,7 +231,7 @@ struct FerienhaeuserView: View {
     /// der Ausweg „Als Ort suchen".
     @ViewBuilder private var kontextZeile: some View {
         let anzahl = model.gefiltert(standort: location.standort).count
-        let treffer = "\(anzahl) Unterkünfte"
+        let treffer = anzahl == 1 ? "1 Unterkunft" : "\(anzahl) Unterkünfte"
         if model.nurGemerkte {
             KontextZeile(symbol: "heart.fill", text: "Merkliste · \(anzahl) gemerkt")
         } else if !model.suchtext.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -260,13 +260,18 @@ struct FerienhaeuserView: View {
     /// Filter-Knopf, Gemerkt, dahinter die aktiven Filter als entfernbare Chips.
     private var filterZeile: some View {
         ChipZeile {
-            FilterKnopfChip(anzahl: model.aktiveFilterAnzahl) { zeigtFilter = true }
+            // Merkliste ignoriert die Feinfilter → Knopf und aktive Chips dort ausblenden.
+            if !model.nurGemerkte {
+                FilterKnopfChip(anzahl: model.aktiveFilterAnzahl) { zeigtFilter = true }
+            }
             if !Merkliste.shared.unterkuenfte.isEmpty || model.nurGemerkte {
                 FilterToggleChip(symbol: "heart", text: "Gemerkt", an: $model.nurGemerkte)
             }
             // „Nur geeignete" ist Standard – als Chip sichtbar, damit klar ist, warum
             // nicht alle 4.000+ erscheinen; Entfernen zeigt alle.
-            if model.nurGeeignet {
+            if model.nurGemerkte {
+                // nichts weiter
+            } else if model.nurGeeignet {
                 AktivFilterChip(text: "nur geeignete") { model.nurGeeignet = false }
             } else {
                 AktivFilterChip(text: "auch ungeeignete") { model.nurGeeignet = true }
@@ -291,7 +296,7 @@ struct FerienhaeuserView: View {
 
     private var filterSheet: some View {
         let anzahl = model.gefiltert(standort: location.standort).count
-        return FilterSheetRahmen(knopfText: "\(anzahl) Unterkünfte anzeigen",
+        return FilterSheetRahmen(knopfText: anzahl == 1 ? "1 Unterkunft anzeigen" : "\(anzahl) Unterkünfte anzeigen",
                                  zuruecksetzen: { model.filterZuruecksetzen() }) {
             Section {
                 Toggle("Nur rollstuhlgeeignete", systemImage: "figure.roll", isOn: $model.nurGeeignet)

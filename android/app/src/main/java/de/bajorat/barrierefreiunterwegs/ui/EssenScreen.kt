@@ -107,12 +107,13 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
         Spacer(Modifier.height(8.dp))
         val aktiveFilter = (if (schwelle > 0) 1 else 0) + (if (maxMeter > 0) 1 else 0)
         ChipZeile {
-            FilterKnopfChip(aktiveFilter) { zeigeFilter = true }
+            // Merkliste ignoriert die Feinfilter → Knopf und aktive Chips dort ausblenden.
+            if (!nurGemerkte) FilterKnopfChip(aktiveFilter) { zeigeFilter = true }
             if (merk.restaurants.value.isNotEmpty() || nurGemerkte)
                 FilterChip(selected = nurGemerkte, onClick = { nurGemerkte = !nurGemerkte },
                     label = { Text(if (nurGemerkte) "♥ Gemerkt" else "♡ Gemerkt") })
-            if (schwelle > 0) AktivFilterChip("ab $schwelle Punkten") { schwelle = 0 }
-            if (maxMeter > 0) AktivFilterChip(umkreisText(maxMeter)) { maxMeter = 0 }
+            if (!nurGemerkte && schwelle > 0) AktivFilterChip("ab $schwelle Punkten") { schwelle = 0 }
+            if (!nurGemerkte && maxMeter > 0) AktivFilterChip(umkreisText(maxMeter)) { maxMeter = 0 }
         }
 
         val q = suchtext.trim()
@@ -145,7 +146,7 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
         }
         Spacer(Modifier.height(4.dp))
 
-        if (zeigeFilter) FilterSheet("${gefiltert.size} Restaurants anzeigen",
+        if (zeigeFilter) FilterSheet(if (gefiltert.size == 1) "1 Restaurant anzeigen" else "${gefiltert.size} Restaurants anzeigen",
             onZuruecksetzen = { schwelle = 0; maxMeter = 0 }, onClose = { zeigeFilter = false }) {
             SheetTitel("Mindestpunkte")
             PunkteAuswahl(schwelle) { schwelle = it }
