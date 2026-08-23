@@ -473,7 +473,8 @@ struct RestaurantsView: View {
                     ScoreBadge(score: r.score)
                     VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                         Text(r.name).font(.headline)
-                        HStack(spacing: Theme.Abstand.s) {
+                        // FlowLayout statt HStack: bricht bei großer Schrift um, statt abzuschneiden.
+                        FlowLayout(spacing: Theme.Abstand.s) {
                             Text(r.quelle.label)
                             if let dist = r.entfernungText(von: bezug) {
                                 Label(dist, systemImage: "location.fill")

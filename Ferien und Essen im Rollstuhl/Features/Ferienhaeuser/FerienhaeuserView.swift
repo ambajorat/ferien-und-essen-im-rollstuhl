@@ -414,7 +414,8 @@ struct UnterkunftZeile: View {
             ScoreBadge(score: u.score)
             VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                 Text(u.titel).font(.headline).lineLimit(2)
-                HStack(spacing: Theme.Abstand.s) {
+                // FlowLayout statt HStack: bricht bei großer Schrift um, statt abzuschneiden.
+                FlowLayout(spacing: Theme.Abstand.s) {
                     if let region = u.region, !region.isEmpty { Text(region) }
                     if let text = u.fahrzeitText(von: standort) {
                         Label(text, systemImage: "car")

@@ -321,7 +321,7 @@ private struct BarriereOrtZeile: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                 Text(ort.name).font(.headline)
-                HStack(spacing: Theme.Abstand.s) {
+                FlowLayout(spacing: Theme.Abstand.s) {
                     Text(ort.eignung.label)
                     if let entfernung {
                         Label(entfernung, systemImage: "location.fill")
@@ -330,7 +330,7 @@ private struct BarriereOrtZeile: View {
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
                 if !ort.kennzeichnungen.isEmpty || offenJetzt != nil {
-                    HStack(spacing: Theme.Abstand.xs + 2) {
+                    FlowLayout(spacing: Theme.Abstand.xs + 2) {
                         ForEach(ort.kennzeichnungen) { KennzeichnungChip(marke: $0) }
                         // „jetzt geöffnet/geschlossen" – für Toiletten die eigentlich relevante Info.
                         if let offenJetzt {
