@@ -48,9 +48,17 @@ struct RestaurantDetailView: View {
                     }
                     item.name = restaurant.name
                     item.openInMaps()
+                    // Punkt 4: Beim nächsten App-Start nach dem WC fragen (nur wenn unbekannt).
+                    BesuchsNachfrage.shared.merken(restaurant: restaurant)
+                    Nutzmomente.shared.zaehlen()
                 }
             }
             BelegeSection(key: restaurant.id, name: restaurant.name)
+
+            Section {
+                MeldenKnopf(name: restaurant.name, key: restaurant.id,
+                            stadt: restaurant.stadt, lat: restaurant.lat, lon: restaurant.lon)
+            }
 
             BewertungenSection(
                 supabase: .restaurants,

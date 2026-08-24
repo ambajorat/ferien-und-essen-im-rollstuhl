@@ -9,6 +9,8 @@ final class NaeheModel {
     var laedt = false
     var fehler: String?
     var artFilter: BarriereArt?          // nil = alle
+    /// Nur Orte, die laut Öffnungszeiten gerade offen sind (ohne Zeitangabe = raus).
+    var nurGeoeffnete = false
     var maxEntfernungMeter: Double = 0   // 0 = aus
     var suchtext = ""                    // Suche über die geladenen Orte
     /// Mittelpunkt der letzten Suche (Standort oder geocodierte Adresse).
@@ -43,6 +45,11 @@ final class NaeheModel {
             .filter { o in
                 guard maxEntfernungMeter > 0, let b = bezugspunkt else { return true }
                 return (o.entfernungMeter(von: b) ?? .greatestFiniteMagnitude) <= maxEntfernungMeter
+            }
+            .filter { o in
+                guard nurGeoeffnete else { return true }
+                return o.details.first(where: Oeffnungszeiten.istZeitangabe)
+                    .flatMap { Oeffnungszeiten.offen($0) } == true
             }
             .sorted {
                 ($0.entfernungMeter(von: bezugspunkt) ?? .greatestFiniteMagnitude)
@@ -170,6 +177,7 @@ struct NaeheView: View {
                     if model.bezug(standort: location.standort) != nil {
                         UmkreisChip(maxMeter: $model.maxEntfernungMeter)
                     }
+                    FilterToggleChip(symbol: "clock", text: "geöffnet", an: $model.nurGeoeffnete)
                 }
 
                 kontextZeile

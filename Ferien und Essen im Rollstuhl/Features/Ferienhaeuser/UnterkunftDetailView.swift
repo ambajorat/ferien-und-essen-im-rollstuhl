@@ -52,6 +52,11 @@ struct UnterkunftDetailView: View {
             // „unterkunft:"-Präfix – so bleibt der OSM-Push auf Restaurants beschränkt).
             BelegeSection(art: .unterkunft, key: "unterkunft:\(unterkunft.url)", name: unterkunft.titel)
 
+            Section {
+                MeldenKnopf(name: "Unterkunft: \(unterkunft.titel)", key: unterkunft.url,
+                            stadt: unterkunft.region, lat: unterkunft.lat, lon: unterkunft.lon)
+            }
+
             BewertungenSection(
                 supabase: .ferien,
                 keySpalte: "unterkunft_key",

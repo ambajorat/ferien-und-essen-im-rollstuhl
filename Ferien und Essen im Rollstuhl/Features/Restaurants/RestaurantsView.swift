@@ -74,13 +74,16 @@ final class RestaurantsModel {
             .filter { r in
                 guard maxEntfernungMeter > 0, let s = standort else { return true }
                 return (r.entfernungMeter(von: s) ?? .greatestFiniteMagnitude) <= maxEntfernungMeter
-            })
+            }
+            .filter { !nurGeoeffnete || $0.offenJetzt == true })
     }
 
     /// OSM-Einträge in Hamburg zusätzlich zur Kern-Liste laden (wie der Schalter auf der Website).
     var osmErgaenzen = true
     /// Optional auch Restaurants ohne Rollstuhl-Tag (Zustand „unbekannt") zeigen.
     var zeigeUngepruefte = false
+    /// Nur Restaurants, die laut Öffnungszeiten gerade offen sind.
+    var nurGeoeffnete = false
     /// Nur die Merkliste zeigen (gespeicherte Restaurants, ortsunabhängig).
     var nurGemerkte = false
     /// Kompletter Bestand (Hamburg-Liste + bundesweiter Feed) für die Namenssuche –
@@ -123,13 +126,14 @@ final class RestaurantsModel {
         var n = 0
         if scoreSchwelle > 0 { n += 1 }
         if maxEntfernungMeter > 0 { n += 1 }
+        if nurGeoeffnete { n += 1 }
         if istHamburg && !osmErgaenzen { n += 1 }
         if zeigeUngepruefte { n += 1 }
         return n
     }
 
     func filterZuruecksetzen() {
-        scoreSchwelle = 0; maxEntfernungMeter = 0
+        scoreSchwelle = 0; maxEntfernungMeter = 0; nurGeoeffnete = false
         let neuLaden = !osmErgaenzen || zeigeUngepruefte
         osmErgaenzen = true; zeigeUngepruefte = false
         if neuLaden { Task { await laden() } }
@@ -295,6 +299,9 @@ struct RestaurantsView: View {
                     if model.maxEntfernungMeter > 0, !model.nurGemerkte {
                         AktivFilterChip(text: umkreisText(model.maxEntfernungMeter)) { model.maxEntfernungMeter = 0 }
                     }
+                    if model.nurGeoeffnete, !model.nurGemerkte {
+                        AktivFilterChip(text: "jetzt geöffnet") { model.nurGeoeffnete = false }
+                    }
                     if model.istHamburg, !model.osmErgaenzen, !model.nurGemerkte {
                         AktivFilterChip(text: "nur geprüfte Liste") { model.osmErgaenzen = true }
                     }
@@ -429,6 +436,11 @@ struct RestaurantsView: View {
                     }
                     .pickerStyle(.segmented)
                 }
+            }
+            Section {
+                Toggle("Nur jetzt geöffnete", systemImage: "clock", isOn: $model.nurGeoeffnete)
+            } footer: {
+                Text("Nur Restaurants mit hinterlegten Öffnungszeiten, die gerade offen sind.")
             }
             Section {
                 if model.istHamburg {

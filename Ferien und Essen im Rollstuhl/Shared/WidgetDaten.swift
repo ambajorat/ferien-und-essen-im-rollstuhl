@@ -15,19 +15,30 @@ enum WidgetDaten {
             let lon: Double
             let kennzeichnungen: [String]
             let zeit: String?
+
+            static func aus(_ o: BarriereOrt) -> Ort {
+                .init(name: o.name, lat: o.lat, lon: o.lon,
+                      kennzeichnungen: o.kennzeichnungen.map(\.text),
+                      zeit: o.details.first(where: Oeffnungszeiten.istZeitangabe))
+            }
         }
         let standortLat: Double
         let standortLon: Double
         let stand: Date
         let toiletten: [Ort]
+        let parkplaetze: [Ort]
     }
 
     static func aktualisieren(standort: CLLocation) async {
-        let toiletten = (await OrteFeed.shared.imUmkreis(um: standort.coordinate, radiusMeter: 10_000) ?? [])
-            .filter { $0.art == .toilette }
-            .sorted { ($0.entfernungMeter(von: standort) ?? .infinity) < ($1.entfernungMeter(von: standort) ?? .infinity) }
-            .prefix(8)
-        guard !toiletten.isEmpty,
+        let orte = await OrteFeed.shared.imUmkreis(um: standort.coordinate, radiusMeter: 10_000) ?? []
+        func naechste(_ art: BarriereArt) -> [BarriereOrt] {
+            Array(orte.filter { $0.art == art }
+                .sorted { ($0.entfernungMeter(von: standort) ?? .infinity) < ($1.entfernungMeter(von: standort) ?? .infinity) }
+                .prefix(8))
+        }
+        let toiletten = naechste(.toilette)
+        let parkplaetze = naechste(.parkplatz)
+        guard !toiletten.isEmpty || !parkplaetze.isEmpty,
               let url = FileManager.default
                 .containerURL(forSecurityApplicationGroupIdentifier: gruppe)?
                 .appendingPathComponent("naechste-toiletten.json") else { return }
@@ -35,11 +46,8 @@ enum WidgetDaten {
             standortLat: standort.coordinate.latitude,
             standortLon: standort.coordinate.longitude,
             stand: .now,
-            toiletten: toiletten.map { o in
-                .init(name: o.name, lat: o.lat, lon: o.lon,
-                      kennzeichnungen: o.kennzeichnungen.map(\.text),
-                      zeit: o.details.first(where: Oeffnungszeiten.istZeitangabe))
-            })
+            toiletten: toiletten.map(Cache.Ort.aus),
+            parkplaetze: parkplaetze.map(Cache.Ort.aus))
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         if let daten = try? encoder.encode(cache) {

@@ -6,6 +6,8 @@ struct RootTabView: View {
     // Erlaubt beim Entwickeln, direkt auf einem bestimmten Tab zu starten
     // (z.B. `simctl launch --setenv START_TAB 1`). Standard: Essen.
     @State private var auswahl = ProcessInfo.processInfo.environment["START_TAB"].flatMap(Int.init) ?? 0
+    /// Punkt 4: fällige WC-Nachfrage nach einem Restaurantbesuch (Route gestartet).
+    @State private var nachfrage: BesuchsNachfrage.Besuch?
 
     var body: some View {
         TabView(selection: $auswahl) {
@@ -19,6 +21,7 @@ struct RootTabView: View {
                 .tabItem { Label("Info", systemImage: "info.circle") }
         }
         .task {
+            nachfrage = BesuchsNachfrage.shared.faellig()
             location.anfordern()   // Standort direkt beim Start holen
             // Widget „Nächste Toilette" mit frischen Daten versorgen.
             if let standort = await location.aktuellePosition() {
@@ -26,6 +29,15 @@ struct RootTabView: View {
             }
         }
         .bewertungAnfragen()              // dezent um Bewertung bitten (Nutzmomente)
+        .alert("Warst du bei „\(nachfrage?.name ?? "")“?",
+               isPresented: Binding(get: { nachfrage != nil }, set: { if !$0 { nachfrage = nil } }),
+               presenting: nachfrage) { besuch in
+            Button("Ja, WC vorhanden") { BesuchsNachfrage.shared.beantworten(besuch, wcVorhanden: true) }
+            Button("Nein, kein WC") { BesuchsNachfrage.shared.beantworten(besuch, wcVorhanden: false) }
+            Button("Weiß nicht", role: .cancel) { BesuchsNachfrage.shared.verwerfen() }
+        } message: { _ in
+            Text("Gab es dort ein barrierefreies WC? Deine Antwort hilft allen, die als Nächstes vor der Tür stehen.")
+        }
     }
 }
 
