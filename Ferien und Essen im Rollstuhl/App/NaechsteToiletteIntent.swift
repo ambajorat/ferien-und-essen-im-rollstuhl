@@ -46,7 +46,7 @@ struct NaechsteToiletteIntent: AppIntent {
 struct ToiletteRouteIntent: AppIntent {
     static let title: LocalizedStringResource = "Route zur nächsten Toilette"
     static let description = IntentDescription(
-        "Startet die Fußweg-Route zur nächsten barrierefreien Toilette in Apple Karten.")
+        "Startet die Fußweg-Route zur nächsten barrierefreien Toilette in der Karten-App.")
     static let openAppWhenRun = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
