@@ -97,6 +97,7 @@ final class RestaurantsModel {
         let (k, f) = await (kuratiert, feed)
         // OSM-Dubletten der kuratierten Einträge (ähnlicher Name, < 150 m) raus –
         // sonst erscheint „Bullerei" zweimal. Nur Hamburg-Umkreis prüfen (schnell).
+        SpotlightIndex.indexiere(kuratierte: k)   // „Bullerei" in der iOS-Suche
         let hh = Self.hamburgBBox
         bestandKomplett = k + f.filter { o in
             guard o.lat >= hh.s, o.lat <= hh.n, o.lon >= hh.w, o.lon <= hh.o else { return true }
@@ -264,13 +265,23 @@ struct RestaurantsView: View {
     /// geladenen Ort entspricht, läuft live die Namenssuche; Absenden entscheidet
     /// (Namenstreffer → Name, sonst Ort geocodieren).
     @State private var eingabe = ""
+    @State private var pfad = NavigationPath()
     @Environment(LocationService.self) private var location
+
+    /// Spotlight-Treffer: Restaurant im Bestand suchen und Detail öffnen.
+    private func spotlightAufloesen() {
+        guard let id = SpotlightZiel.shared.restaurantID else { return }
+        let basis = model.bestandKomplett.isEmpty ? model.restaurants : model.bestandKomplett
+        guard let r = basis.first(where: { $0.id == id }) ?? Merkliste.shared.restaurants.first(where: { $0.id == id }) else { return }
+        SpotlightZiel.shared.restaurantID = nil
+        pfad.append(r)
+    }
 
     /// Gesuchter Ort oder GPS – siehe `RestaurantsModel.bezug`.
     private var bezug: CLLocation? { model.bezug(standort: location.standort) }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $pfad) {
             VStack(spacing: Theme.Abstand.s) {
                 EinheitsSuchFeld(text: $eingabe, prompt: "Ort, Adresse oder Restaurant",
                                  suchtStandort: suchtStandort,
@@ -348,10 +359,11 @@ struct RestaurantsView: View {
                 }
             }
             .sheet(isPresented: $zeigtFilter) { filterSheet }
+            .onChange(of: SpotlightZiel.shared.restaurantID) { spotlightAufloesen() }
             .task {
                 // Nur beim ersten Erscheinen laden – nicht bei jeder Rückkehr
                 // aus der Detailansicht (sonst „Liste kurz weg / verschwindet“).
-                Task { await model.bestandLaden() }   // Namenssuche sofort möglich
+                Task { await model.bestandLaden(); spotlightAufloesen() }   // Namenssuche sofort möglich
                 guard model.restaurants.isEmpty else { return }
                 if model.stadt.isEmpty {
                     // Erststart: Standort versuchen; ohne Freigabe bleibt das

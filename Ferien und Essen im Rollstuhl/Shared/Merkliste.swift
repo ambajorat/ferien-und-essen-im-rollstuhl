@@ -29,11 +29,13 @@ final class Merkliste {
         if let d = try? JSONEncoder().encode(restaurants) {
             UserDefaults.standard.set(d, forKey: Self.restaurantsKey)
         }
+        Task { await SpotlightIndex.indexiereMerkliste(unterkuenfte: (try? CuratedDataService.unterkuenfte()) ?? []) }
     }
 
     func umschalten(_ u: Unterkunft) {
         if unterkuenfte.contains(u.url) { unterkuenfte.remove(u.url) } else { unterkuenfte.insert(u.url) }
         UserDefaults.standard.set(Array(unterkuenfte), forKey: Self.unterkuenfteKey)
+        Task { await SpotlightIndex.indexiereMerkliste(unterkuenfte: (try? CuratedDataService.unterkuenfte()) ?? []) }
     }
 }
 

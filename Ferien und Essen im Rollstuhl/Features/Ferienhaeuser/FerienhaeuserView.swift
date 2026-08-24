@@ -138,10 +138,19 @@ struct FerienhaeuserView: View {
     /// EIN Feld für Zielort UND Unterkunftsname: solange die Eingabe nicht dem
     /// gesetzten Zielort entspricht, läuft live die Namenssuche; Absenden entscheidet.
     @State private var eingabe = ""
+    @State private var pfad = NavigationPath()
     @Environment(LocationService.self) private var location
 
+    /// Spotlight-Treffer: Unterkunft im Bestand suchen und Detail öffnen.
+    private func spotlightAufloesen() {
+        guard let url = SpotlightZiel.shared.unterkunftURL,
+              let u = model.alle.first(where: { $0.url == url }) else { return }
+        SpotlightZiel.shared.unterkunftURL = nil
+        pfad.append(u)
+    }
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $pfad) {
             VStack(spacing: 8) {
                 EinheitsSuchFeld(text: $eingabe, prompt: "Zielort oder Unterkunft",
                                  suchtStandort: suchtStandort,
@@ -180,7 +189,9 @@ struct FerienhaeuserView: View {
                 // Nur beim ersten Erscheinen laden – nicht bei jeder Rückkehr
                 // aus der Detailansicht (sonst „Liste kurz weg / verschwindet“).
                 if model.alle.isEmpty { await model.laden() }
+                spotlightAufloesen()
             }
+            .onChange(of: SpotlightZiel.shared.unterkunftURL) { spotlightAufloesen() }
         }
     }
 

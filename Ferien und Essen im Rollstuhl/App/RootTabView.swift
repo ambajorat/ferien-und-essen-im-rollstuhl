@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreSpotlight
 
 struct RootTabView: View {
     @Environment(LocationService.self) private var location
@@ -29,6 +30,13 @@ struct RootTabView: View {
             }
         }
         .bewertungAnfragen()              // dezent um Bewertung bitten (Nutzmomente)
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            // Spotlight-Treffer: „Bullerei" in der iOS-Suche → direkt ins Detail.
+            guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+            let ziel = SpotlightIndex.ziel(aus: id)
+            if let r = ziel.restaurantID { SpotlightZiel.shared.restaurantID = r; auswahl = 0 }
+            if let u = ziel.unterkunftURL { SpotlightZiel.shared.unterkunftURL = u; auswahl = 1 }
+        }
         .alert("Warst du bei „\(nachfrage?.name ?? "")“?",
                isPresented: Binding(get: { nachfrage != nil }, set: { if !$0 { nachfrage = nil } }),
                presenting: nachfrage) { besuch in
