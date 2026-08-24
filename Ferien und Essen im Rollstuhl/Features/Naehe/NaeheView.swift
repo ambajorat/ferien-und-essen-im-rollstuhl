@@ -67,6 +67,7 @@ final class NaeheModel {
     /// „In meiner Nähe“ – um den aktuellen Standort laden.
     func ladenFuerStandort(_ standort: CLLocation) async {
         await laden(um: standort.coordinate)
+        await WidgetDaten.aktualisieren(standort: standort)   // Widget mitversorgen
     }
 
     /// Am zuletzt gesuchten Mittelpunkt neu laden (z. B. nach Umkreis-Änderung).
@@ -310,6 +311,13 @@ struct NaeheView: View {
 private struct BarriereOrtZeile: View {
     let ort: BarriereOrt
     let entfernung: String?
+    /// Eine Zeile; bei Barrierefreiheits-Schriftgrößen untereinander.
+    @Environment(\.dynamicTypeSize) private var typGroesse
+    private var untertitelLayout: AnyLayout {
+        typGroesse.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Abstand.xs))
+            : AnyLayout(HStackLayout(spacing: Theme.Abstand.xs + 2))
+    }
 
     var body: some View {
         HStack(spacing: Theme.Abstand.m) {
@@ -321,7 +329,7 @@ private struct BarriereOrtZeile: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                 Text(ort.name).font(.headline)
-                FlowLayout(spacing: Theme.Abstand.s) {
+                untertitelLayout {
                     Text(ort.eignung.label)
                     if let entfernung {
                         Label(entfernung, systemImage: "location.fill")
@@ -330,7 +338,7 @@ private struct BarriereOrtZeile: View {
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
                 if !ort.kennzeichnungen.isEmpty || offenJetzt != nil {
-                    FlowLayout(spacing: Theme.Abstand.xs + 2) {
+                    untertitelLayout {
                         ForEach(ort.kennzeichnungen) { KennzeichnungChip(marke: $0) }
                         // „jetzt geöffnet/geschlossen" – für Toiletten die eigentlich relevante Info.
                         if let offenJetzt {

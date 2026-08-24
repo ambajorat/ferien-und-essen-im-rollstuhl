@@ -409,13 +409,19 @@ struct FerienhaeuserView: View {
 struct UnterkunftZeile: View {
     let u: Unterkunft
     let standort: CLLocation?
+    /// Eine Zeile; bei Barrierefreiheits-Schriftgrößen untereinander.
+    @Environment(\.dynamicTypeSize) private var typGroesse
+    private var untertitelLayout: AnyLayout {
+        typGroesse.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Abstand.xs))
+            : AnyLayout(HStackLayout(spacing: Theme.Abstand.s))
+    }
     var body: some View {
         HStack(spacing: Theme.Abstand.m) {
             ScoreBadge(score: u.score)
             VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                 Text(u.titel).font(.headline).lineLimit(2)
-                // FlowLayout statt HStack: bricht bei großer Schrift um, statt abzuschneiden.
-                FlowLayout(spacing: Theme.Abstand.s) {
+                untertitelLayout {
                     if let region = u.region, !region.isEmpty { Text(region) }
                     if let text = u.fahrzeitText(von: standort) {
                         Label(text, systemImage: "car")

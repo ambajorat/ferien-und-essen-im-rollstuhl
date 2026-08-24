@@ -458,6 +458,15 @@ struct RestaurantsView: View {
         }
     }
 
+    /// Untertitel: eine Zeile; bei Barrierefreiheits-Schriftgrößen untereinander,
+    /// damit nichts abgeschnitten wird (FlowLayout war in List-Zeilen instabil).
+    @Environment(\.dynamicTypeSize) private var typGroesse
+    private var untertitelLayout: AnyLayout {
+        typGroesse.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Abstand.xs))
+            : AnyLayout(HStackLayout(spacing: Theme.Abstand.s))
+    }
+
     private var liste: some View {
         List {
             if model.ergaenzeOSM {
@@ -473,8 +482,7 @@ struct RestaurantsView: View {
                     ScoreBadge(score: r.score)
                     VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                         Text(r.name).font(.headline)
-                        // FlowLayout statt HStack: bricht bei großer Schrift um, statt abzuschneiden.
-                        FlowLayout(spacing: Theme.Abstand.s) {
+                        untertitelLayout {
                             Text(r.quelle.label)
                             if let dist = r.entfernungText(von: bezug) {
                                 Label(dist, systemImage: "location.fill")
