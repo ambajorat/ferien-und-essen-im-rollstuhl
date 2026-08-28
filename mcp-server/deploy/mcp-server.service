@@ -1,0 +1,13 @@
+[Unit]
+Description=MCP-Server Barrierefrei unterwegs (Ferien und Essen im Rollstuhl)
+After=network.target
+
+[Service]
+# USER durch deinen VPS-Benutzernamen ersetzen (überall in dieser Datei):
+User=USER
+WorkingDirectory=/home/USER/mcp-server
+ExecStart=/home/USER/mcp-server/.venv/bin/python server.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
