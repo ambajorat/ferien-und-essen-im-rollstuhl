@@ -40,7 +40,9 @@ mcp = MCPServer(
         "Toiletten, Hotels und geprüften Unterkünften in Deutschland, Österreich und der Schweiz. "
         "Für Umkreissuchen Koordinaten (lat/lon) des gesuchten Ortes übergeben; alternativ bei "
         "Restaurants nach Stadtnamen und bei Unterkünften nach Region suchen. "
-        "Alle Angaben stammen aus OpenStreetMap und eigener Recherche und können veraltet sein."
+        "Zusätzlich stehen die ChatGPT-Standardtools `search` (Freitext) und `fetch` (Details "
+        "per id) zur Verfügung. Alle Angaben stammen aus OpenStreetMap und eigener Recherche "
+        "und können veraltet sein."
     ),
 )
 
@@ -371,6 +373,125 @@ def details(id: str) -> dict:
     if not ergebnisse:
         return {"fehler": f"Kein Eintrag mit id/url {id!r} gefunden."}
     return _antwort(ergebnisse)
+
+
+def _osm_url(id_: str) -> str:
+    """Baut aus einer id wie 'osm-node-123' den OSM-Link."""
+    teile = id_.split("-", 2)
+    if len(teile) == 3 and teile[0] == "osm":
+        return f"https://www.openstreetmap.org/{teile[1]}/{teile[2]}"
+    return ""
+
+
+@mcp.tool()
+def search(query: str) -> dict:
+    """Freitext-Suche über alle Datensätze – für ChatGPT-Deep-Research-Konnektoren.
+
+    Durchsucht Restaurants (Name, Stadt, Adresse), Orte (Name) und Unterkünfte
+    (Titel, Region, Highlights) mit demselben Suchbegriff und liefert bis zu 15
+    gemischte Treffer im ChatGPT-Standard-Format `{results: [{id, title, url}]}`.
+
+    Für gezielte Umkreis-/Kriteriensuchen sind die spezialisierten Tools
+    (`suche_restaurants`, `naechste_toilette`, `suche_unterkuenfte` …) präziser –
+    dieses Tool ist der universelle Freitext-Einstieg.
+
+    Args:
+        query: Suchbegriff, z. B. „Café Freiburg" oder „Ferienhaus Nordsee".
+    """
+    q = f"%{query.strip()}%"
+    if len(query.strip()) < 2:
+        return {"results": []}
+    ergebnisse = []
+    with _db() as db:
+        for z in db.execute(
+            "SELECT id, name, stadt, adresse, zugang, wc, score FROM restaurants "
+            "WHERE name LIKE ? COLLATE NOCASE OR stadt LIKE ? COLLATE NOCASE OR adresse LIKE ? COLLATE NOCASE "
+            "ORDER BY score DESC LIMIT 6",
+            (q, q, q),
+        ):
+            ort = z["stadt"] or z["adresse"] or ""
+            ergebnisse.append({
+                "id": z["id"],
+                "title": f"{z['name']}{' – ' + ort if ort else ''} (Restaurant)",
+                "url": _osm_url(z["id"]),
+            })
+        for z in db.execute(
+            "SELECT id, art, name, eignung FROM orte WHERE name LIKE ? COLLATE NOCASE "
+            "AND eignung = 'barrierefrei' LIMIT 5",
+            (q,),
+        ):
+            ergebnisse.append({
+                "id": z["id"],
+                "title": f"{z['name'] or z['art'].capitalize()} ({z['art']})",
+                "url": _osm_url(z["id"]),
+            })
+        for z in db.execute(
+            "SELECT url, titel, region, typ, score FROM unterkuenfte "
+            "WHERE geeignet = 1 AND (titel LIKE ? COLLATE NOCASE OR region LIKE ? COLLATE NOCASE OR highlights LIKE ? COLLATE NOCASE) "
+            "ORDER BY score DESC LIMIT 4",
+            (q, q, q),
+        ):
+            ergebnisse.append({
+                "id": z["url"],
+                "title": f"{z['titel']}{' – ' + z['region'] if z['region'] else ''} (Unterkunft)",
+                "url": z["url"],
+            })
+    return {"results": ergebnisse}
+
+
+@mcp.tool()
+def fetch(id: str) -> dict:
+    """Liefert den vollständigen Datensatz zu einer id – für ChatGPT-Deep-Research.
+
+    ChatGPT ruft dieses Tool mit einer id aus einem vorherigen `search`-Ergebnis
+    auf. Antwortformat entspricht dem Standard `{id, title, text, url, metadata}`.
+
+    Args:
+        id: Die id aus einem `search`-Treffer (z. B. „osm-node-…" oder eine URL).
+    """
+    with _db() as db:
+        z = db.execute("SELECT * FROM restaurants WHERE id = ?", (id,)).fetchone()
+        if z:
+            zeilen = [
+                f"# {z['name']}",
+                f"**Adresse:** {z['adresse'] or (z['stadt'] or 'unbekannt')}",
+                f"**Zugang:** {z['zugang']}  ·  **WC:** {z['wc']}",
+                f"**Score (0–7, höher = besser):** {z['score']}",
+            ]
+            if z["oeffnungszeiten"]:
+                zeilen.append(f"**Öffnungszeiten:** {z['oeffnungszeiten']}")
+            zeilen.append(f"**Quelle:** {z['quelle']}  ·  Koordinaten: {z['lat']}, {z['lon']}")
+            return {"id": z["id"], "title": z["name"], "url": _osm_url(z["id"]),
+                    "text": "\n".join(zeilen), "metadata": {"typ": "restaurant"}}
+        z = db.execute("SELECT * FROM orte WHERE id = ?", (id,)).fetchone()
+        if z:
+            kzn = ", ".join(k["text"] for k in json.loads(z["kennzeichnungen"] or "[]"))
+            det = " · ".join(json.loads(z["details"] or "[]"))
+            zeilen = [
+                f"# {z['name'] or z['art'].capitalize()}",
+                f"**Art:** {z['art']}  ·  **Eignung:** {z['eignung']}",
+                f"**Koordinaten:** {z['lat']}, {z['lon']}",
+            ]
+            if kzn: zeilen.append(f"**Merkmale:** {kzn}")
+            if det: zeilen.append(f"**Details:** {det}")
+            return {"id": z["id"], "title": z["name"] or z["art"], "url": _osm_url(z["id"]),
+                    "text": "\n".join(zeilen), "metadata": {"typ": "ort", "art": z["art"]}}
+        z = db.execute("SELECT * FROM unterkuenfte WHERE url = ?", (id,)).fetchone()
+        if z:
+            zeilen = [
+                f"# {z['titel']}",
+                f"**Typ:** {z['typ']}  ·  **Region:** {z['region'] or '—'}",
+                f"**Score (0–10, höher = besser):** {z['score']}",
+            ]
+            if z["personen_max"]: zeilen.append(f"**Personen (max):** {z['personen_max']}")
+            if z["schlafzimmer"]: zeilen.append(f"**Schlafzimmer:** {z['schlafzimmer']}")
+            if z["haustier"]: zeilen.append(f"**Haustier erlaubt:** {z['haustier']}")
+            if z["highlights"]: zeilen.append(f"\n**Highlights:** {z['highlights']}")
+            if z["begruendung"]: zeilen.append(f"\n**Redaktionsbegründung:** {z['begruendung']}")
+            zeilen.append(f"\n**Website:** {z['url']}  ·  **Gesehen am:** {z['gesehen_am']}")
+            return {"id": z["url"], "title": z["titel"], "url": z["url"],
+                    "text": "\n".join(zeilen), "metadata": {"typ": "unterkunft"}}
+    return {"id": id, "title": "Nicht gefunden", "url": "", "text": f"Kein Eintrag mit id {id!r} gefunden.", "metadata": {}}
 
 
 @mcp.tool()

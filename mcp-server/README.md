@@ -11,6 +11,7 @@
 | `naechste_toilette` | Kurzform: die 5 nächsten barrierefreien Toiletten |
 | `suche_unterkuenfte` | ~3.500 redaktionell geprüfte rollstuhlgerechte Unterkünfte (Region, Typ, Personen, Haustier, Umkreis) |
 | `details` | Vollständiger Datensatz zu einer id/url |
+| `search` / `fetch` | ChatGPT-Deep-Research-Standardtools (Freitext + Details) |
 | `statistik` | Überblick über den Datenbestand |
 
 Die Daten sind dieselben JSON-Feeds, die auch die Apps laden
