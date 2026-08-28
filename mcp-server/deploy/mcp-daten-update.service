@@ -1,0 +1,9 @@
+[Unit]
+Description=Datenbank-Update für den MCP-Server (lädt die publizierten Feeds neu)
+
+[Service]
+Type=oneshot
+# USER durch deinen VPS-Benutzernamen ersetzen (überall in dieser Datei):
+User=USER
+WorkingDirectory=/home/USER/mcp-server
+ExecStart=/home/USER/mcp-server/.venv/bin/python build_db.py --download

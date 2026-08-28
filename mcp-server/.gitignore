@@ -1,0 +1,4 @@
+daten.db
+daten.db.neu
+.venv/
+__pycache__/

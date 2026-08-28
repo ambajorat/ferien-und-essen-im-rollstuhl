@@ -1,0 +1,9 @@
+[Unit]
+Description=Tägliches Datenbank-Update für den MCP-Server
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
