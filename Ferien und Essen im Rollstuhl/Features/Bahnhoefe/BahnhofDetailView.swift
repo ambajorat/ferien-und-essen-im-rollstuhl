@@ -31,8 +31,9 @@ struct BahnhofDetailView: View {
                         .font(.title2)
                         .foregroundStyle(defekte == 0 ? .green : .red)
                     VStack(alignment: .leading) {
-                        Text(defekte == 0 ? "Alle Aufzüge in Betrieb"
-                                          : "\(defekte) von \(aufzuege.count) Aufzügen defekt")
+                        Text(defekte == 0
+                             ? (aufzuege.count == 1 ? "Aufzug in Betrieb" : "Alle Aufzüge in Betrieb")
+                             : "\(defekte) von \(aufzuege.count) \(aufzuege.count == 1 ? "Aufzug" : "Aufzügen") defekt")
                             .font(.headline)
                         if let op = aufzuege.first?.operatorName {
                             Text(op).font(.caption).foregroundStyle(.secondary)

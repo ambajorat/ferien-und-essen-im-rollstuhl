@@ -204,7 +204,7 @@ struct BahnhofZeile: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(treffer.name)
-                Text("^[\(treffer.lifts) Aufzug](inflect: true)")
+                Text("\(treffer.lifts) \(treffer.lifts == 1 ? "Aufzug" : "Aufzüge")")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -237,7 +237,7 @@ struct NaheBahnhofZeile: View {
                 HStack(spacing: 8) {
                     Label(distanzText, systemImage: "location.fill")
                         .foregroundStyle(Theme.akzent)
-                    Text("· ^[\(nahe.lifts) Aufzug](inflect: true)")
+                    Text("· \(nahe.lifts) \(nahe.lifts == 1 ? "Aufzug" : "Aufzüge")")
                         .foregroundStyle(.secondary)
                 }
                 .font(.caption)
