@@ -104,7 +104,13 @@ struct BahnhoefeView: View {
         if !merkliste.eintraege.isEmpty {
             Section("Merkliste") {
                 ForEach(merkliste.eintraege) { eintrag in
-                    NavigationLink(value: eintrag) { MerklistenZeile(eintrag: eintrag) }
+                    // ZStack-Trick: unsichtbarer NavigationLink im Hintergrund,
+                    // Row-Content vorne mit klickbarer Bell — sonst frisst der
+                    // NavigationLink den Button-Tap.
+                    ZStack {
+                        NavigationLink(value: eintrag) { EmptyView() }.opacity(0)
+                        MerklistenZeile(eintrag: eintrag)
+                    }
                 }
                 .onDelete { offsets in
                     for i in offsets { merkliste.entferne(id: merkliste.eintraege[i].id) }
