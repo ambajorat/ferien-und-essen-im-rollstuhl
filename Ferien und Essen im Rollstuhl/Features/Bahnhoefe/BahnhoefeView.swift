@@ -266,13 +266,27 @@ struct NaheBahnhofZeile: View {
 
 struct MerklistenZeile: View {
     let eintrag: AufzugMerkliste.Eintrag
+    @State private var merkliste = AufzugMerkliste.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(eintrag.titel)
-            if let sub = eintrag.untertitel {
-                Text(sub).font(.caption).foregroundStyle(.secondary)
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(eintrag.titel)
+                if let sub = eintrag.untertitel {
+                    Text(sub).font(.caption).foregroundStyle(.secondary)
+                }
             }
+            Spacer()
+            Button {
+                Task { await merkliste.setzeAlert(id: eintrag.id, aktiv: !merkliste.hasAlert(id: eintrag.id)) }
+            } label: {
+                Image(systemName: merkliste.hasAlert(id: eintrag.id) ? "bell.fill" : "bell")
+            }
+            .buttonStyle(.borderless)
+            .tint(Theme.akzent)
+            .accessibilityLabel(merkliste.hasAlert(id: eintrag.id)
+                                ? "Alert deaktivieren"
+                                : "Alert bei Störung aktivieren")
         }
     }
 }

@@ -164,6 +164,43 @@ struct AufzugAPI {
         return try await get(comps.url!)
     }
 
+    // MARK: - Push-Abo (APNs)
+
+    /// Legt ein Push-Abo für einen Aufzug (`liftId`) oder Bahnhof (`stationNumber`) an.
+    /// Idempotent auf Serverseite — mehrfaches Aufrufen erzeugt kein Duplikat.
+    func abonniere(deviceToken: String,
+                   liftId: String?,
+                   stationNumber: Int?) async throws -> Int {
+        var req = URLRequest(url: AufzugConfig.baseURL.appending(path: "push/subscribe"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var body: [String: Any] = ["device_token": deviceToken]
+        if let liftId { body["lift_id"] = liftId }
+        if let stationNumber { body["station_number"] = stationNumber }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        try Self.check(resp)
+        let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return obj?["id"] as? Int ?? -1
+    }
+
+    func kuendigeAbo(deviceToken: String,
+                     liftId: String?,
+                     stationNumber: Int?) async throws {
+        var comps = URLComponents(url: AufzugConfig.baseURL.appending(path: "push/subscribe"),
+                                  resolvingAgainstBaseURL: false)!
+        var items = [URLQueryItem(name: "device_token", value: deviceToken)]
+        if let liftId { items.append(URLQueryItem(name: "lift_id", value: liftId)) }
+        if let stationNumber {
+            items.append(URLQueryItem(name: "station_number", value: String(stationNumber)))
+        }
+        comps.queryItems = items
+        var req = URLRequest(url: comps.url!)
+        req.httpMethod = "DELETE"
+        let (_, resp) = try await URLSession.shared.data(for: req)
+        try Self.check(resp)
+    }
+
     private func get<T: Decodable>(_ url: URL) async throws -> T {
         let (data, resp) = try await URLSession.shared.data(from: url)
         try Self.check(resp)
