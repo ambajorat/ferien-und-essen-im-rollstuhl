@@ -168,11 +168,14 @@ struct BahnhoefeView: View {
 
     private func naeheLaden(erzwingen: Bool = false) async {
         // Standort holen (nutzt den letzten bekannten, sonst frischen Fix).
+        // `await` in einem `??`-autoclosure geht nicht – deshalb ausgeschrieben.
         let standort: CLLocation?
         if erzwingen {
             standort = await location.aktuellePosition(erzwingeNeu: true)
+        } else if let bekannt = location.standort {
+            standort = bekannt
         } else {
-            standort = location.standort ?? (await location.aktuellePosition())
+            standort = await location.aktuellePosition()
         }
         guard let standort else { return }
 
