@@ -12,7 +12,7 @@ import CoreLocation
 struct BahnhoefeView: View {
     @State private var suchtext = ""
     @State private var treffer: [BahnhofTreffer] = []
-    @State private var naheStoerungen: [BahnhofTreffer] = []
+    @State private var nahe: [BahnhofNaehe] = []
     @State private var laedtSuche = false
     @State private var laedtNaehe = false
     @State private var fehler: String?
@@ -83,12 +83,12 @@ struct BahnhoefeView: View {
     // MARK: - Sektionen
 
     @ViewBuilder private var naeheSektion: some View {
-        if !naheStoerungen.isEmpty {
-            Section("Störungen in deiner Nähe") {
-                ForEach(naheStoerungen) { t in
-                    NavigationLink(value: t) { BahnhofZeile(treffer: t) }
+        if !nahe.isEmpty {
+            Section("Bahnhöfe in deiner Nähe") {
+                ForEach(nahe) { n in
+                    NavigationLink(value: n.alsTreffer) { NaheBahnhofZeile(nahe: n) }
                         .swipeActions(edge: .trailing) {
-                            Button { merkliste.merkeBahnhof(t) } label: {
+                            Button { merkliste.merkeBahnhof(n.alsTreffer) } label: {
                                 Label("Merken", systemImage: "heart")
                             }
                             .tint(Theme.akzent)
@@ -105,9 +105,9 @@ struct BahnhoefeView: View {
             }
         } else if !laedtNaehe {
             Section("In der Nähe") {
-                Label("Keine gemeldeten Störungen im Umkreis – die Aufzüge in deiner "
-                      + "Gegend laufen gerade.",
-                      systemImage: "checkmark.circle")
+                Label("Keine Bahnhöfe mit Aufzugsdaten im Umkreis gefunden – "
+                      + "nutze oben die Suche.",
+                      systemImage: "tram.circle")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -128,7 +128,7 @@ struct BahnhoefeView: View {
     }
 
     @ViewBuilder private var einstiegsHinweis: some View {
-        if naheStoerungen.isEmpty && merkliste.eintraege.isEmpty && location.standort != nil {
+        if nahe.isEmpty && merkliste.eintraege.isEmpty && location.standort != nil {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Label("Suche nach deinem Bahnhof", systemImage: "magnifyingglass")
@@ -181,7 +181,7 @@ struct BahnhoefeView: View {
 
         laedtNaehe = true; defer { laedtNaehe = false }
         do {
-            naheStoerungen = try await AufzugAPI.shared.bahnhoefeInDerNaehe(
+            nahe = try await AufzugAPI.shared.bahnhoefeInDerNaehe(
                 lat: standort.coordinate.latitude,
                 lon: standort.coordinate.longitude)
             fehler = nil
@@ -237,6 +237,44 @@ struct BahnhofZeile: View {
                     .foregroundStyle(.green)
             }
         }
+    }
+}
+
+/// Zeile für die Nähe-Sektion: wie `BahnhofZeile` plus Distanz-Label.
+struct NaheBahnhofZeile: View {
+    let nahe: BahnhofNaehe
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(nahe.name)
+                HStack(spacing: 8) {
+                    Label(distanzText, systemImage: "location.fill")
+                        .foregroundStyle(Theme.akzent)
+                    Text("· \(nahe.lifts) Aufzüge")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.caption)
+            }
+            Spacer()
+            if nahe.defekt > 0 {
+                Text("\(nahe.defekt) defekt")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(.red.opacity(0.2), in: Capsule())
+                    .foregroundStyle(.red)
+            } else {
+                Text("alle OK")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(.green.opacity(0.15), in: Capsule())
+                    .foregroundStyle(.green)
+            }
+        }
+    }
+
+    private var distanzText: String {
+        nahe.distanceKm < 1 ? "\(Int(nahe.distanceKm * 1000)) m" : String(format: "%.1f km", nahe.distanceKm)
     }
 }
 
