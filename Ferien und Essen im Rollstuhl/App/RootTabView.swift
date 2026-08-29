@@ -60,6 +60,8 @@ struct InfoView: View {
                     Link("© OpenStreetMap-Mitwirkende", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
                     Text("Restaurants, Toiletten, Parkplätze und Hotels stammen zum großen Teil aus OpenStreetMap/Wheelmap (Community-Daten, nicht persönlich geprüft). Alle Angaben ohne Gewähr – im Zweifel vor dem Besuch telefonisch gegenprüfen.")
                         .font(.footnote).foregroundStyle(.secondary)
+                    Text("Aufzugsdaten: Deutsche Bahn AG (FaSta, CC BY 4.0) und brokenlifts.org.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Bewertungen & Vorschläge") {
                     Text("Nutzerinhalte werden vor der Veröffentlichung geprüft. Unangemessene Inhalte kannst du direkt am Eintrag über das •••-Menü melden – sie werden innerhalb von 48 Stunden bearbeitet.")

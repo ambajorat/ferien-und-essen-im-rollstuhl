@@ -167,6 +167,11 @@ struct NaeheView: View {
                     artChip(.toilette, "Toiletten", "toilet.fill")
                     artChip(.parkplatz, "Parkplätze", "parkingsign")
                     artChip(.hotel, "Hotels", "bed.double.fill")
+                    // Vierte Kategorie: Bahnhöfe & Aufzüge (eigene Ansicht, Live-Daten).
+                    NavigationLink { BahnhoefeView() } label: {
+                        FilterChipLabel(symbol: "tram.fill", text: "Bahnhöfe & Aufzüge", aktiv: false)
+                    }
+                    .buttonStyle(.plain)
                     if model.bezug(standort: location.standort) != nil {
                         UmkreisChip(maxMeter: $model.maxEntfernungMeter)
                     }

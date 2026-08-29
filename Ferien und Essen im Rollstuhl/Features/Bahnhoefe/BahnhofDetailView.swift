@@ -1,0 +1,219 @@
+//
+//  BahnhofDetailView.swift
+//  Barrierefrei unterwegs
+//
+//  Alle Aufzüge eines Bahnhofs: Status, Lage, Karte, Störungshistorie.
+//
+
+import SwiftUI
+import MapKit
+
+struct BahnhofDetailView: View {
+    let bahnhofName: String
+    let stationNumber: Int?
+
+    @State private var aufzuege: [Aufzug] = []
+    @State private var laedt = true
+    @State private var fehler: String?
+    @State private var merkliste = AufzugMerkliste.shared
+
+    private var defekte: Int { aufzuege.filter(\.istDefekt).count }
+    private var bahnhofMerkId: String {
+        stationNumber.map { "station:\($0)" } ?? "name:\(bahnhofName)"
+    }
+
+    var body: some View {
+        List {
+            Section {
+                HStack {
+                    Image(systemName: defekte == 0 ? "checkmark.circle.fill"
+                                                   : "exclamationmark.triangle.fill")
+                        .font(.title2)
+                        .foregroundStyle(defekte == 0 ? .green : .red)
+                    VStack(alignment: .leading) {
+                        Text(defekte == 0 ? "Alle Aufzüge in Betrieb"
+                                          : "\(defekte) von \(aufzuege.count) Aufzügen defekt")
+                            .font(.headline)
+                        if let op = aufzuege.first?.operatorName {
+                            Text(op).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            if hatKoordinaten {
+                Section {
+                    karte
+                        .frame(height: 220)
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityHidden(true) // Infos stehen vollständig in der Liste
+                }
+            }
+
+            Section("Aufzüge") {
+                ForEach(aufzuege) { lift in
+                    AufzugZeile(lift: lift)
+                }
+            }
+
+            if let fehler {
+                Section {
+                    Label(fehler, systemImage: "wifi.exclamationmark")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle(bahnhofName)
+        .navigationBarTitleDisplayMode(.inline)
+        .overlay { if laedt { ProgressView() } }
+        .refreshable { await laden() }
+        .task { await laden() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    if merkliste.istGemerkt(id: bahnhofMerkId) {
+                        merkliste.entferne(id: bahnhofMerkId)
+                    } else {
+                        merkliste.merkeBahnhof(BahnhofTreffer(
+                            name: bahnhofName, stationNumber: stationNumber,
+                            lifts: aufzuege.count, defekt: defekte))
+                    }
+                } label: {
+                    Image(systemName: merkliste.istGemerkt(id: bahnhofMerkId)
+                          ? "heart.fill" : "heart")
+                }
+                .tint(Theme.akzent)
+                .accessibilityLabel("Bahnhof merken")
+            }
+        }
+    }
+
+    private var hatKoordinaten: Bool {
+        aufzuege.contains { $0.lat != nil && $0.lon != nil }
+    }
+
+    private var karte: some View {
+        let punkte = aufzuege.filter { $0.lat != nil && $0.lon != nil }
+        let mitte = CLLocationCoordinate2D(
+            latitude: punkte.compactMap(\.lat).reduce(0, +) / Double(max(punkte.count, 1)),
+            longitude: punkte.compactMap(\.lon).reduce(0, +) / Double(max(punkte.count, 1)))
+        return Map(initialPosition: .region(MKCoordinateRegion(
+            center: mitte,
+            span: MKCoordinateSpan(latitudeDelta: 0.004, longitudeDelta: 0.004)))) {
+            ForEach(punkte) { lift in
+                Marker(lift.description ?? "Aufzug",
+                       systemImage: "arrow.up.arrow.down",
+                       coordinate: CLLocationCoordinate2D(latitude: lift.lat!,
+                                                          longitude: lift.lon!))
+                .tint(lift.istDefekt ? .red : .green)
+            }
+        }
+    }
+
+    private func laden() async {
+        do {
+            var geladen = try await AufzugAPI.shared.aufzuege(bahnhofName: bahnhofName)
+            if let stationNumber {
+                // Bei DB-Bahnhöfen exakt filtern (die Namenssuche ist unscharf)
+                let exakt = geladen.filter { $0.stationNumber == stationNumber }
+                if !exakt.isEmpty { geladen = exakt }
+            }
+            aufzuege = geladen.sorted {
+                ($0.istDefekt ? 0 : 1, $0.description ?? "") < ($1.istDefekt ? 0 : 1, $1.description ?? "")
+            }
+            fehler = nil
+        } catch {
+            fehler = "Aufzugsdaten gerade nicht erreichbar."
+        }
+        laedt = false
+    }
+}
+
+// MARK: - Aufzug-Zeile mit ausklappbarer Historie
+
+struct AufzugZeile: View {
+    let lift: Aufzug
+    @State private var merkliste = AufzugMerkliste.shared
+    @State private var zeigeHistorie = false
+    @State private var historie: [AufzugEvent] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top) {
+                Text(lift.statusSymbol)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(lift.description ?? "Aufzug")
+                        .font(.body)
+                    Text(statusZeile)
+                        .font(.caption)
+                        .foregroundStyle(lift.istDefekt ? .red : .secondary)
+                }
+                Spacer()
+                Button {
+                    if merkliste.istGemerkt(id: lift.id) {
+                        merkliste.entferne(id: lift.id)
+                    } else {
+                        merkliste.merkeAufzug(lift)
+                    }
+                } label: {
+                    Image(systemName: merkliste.istGemerkt(id: lift.id) ? "heart.fill" : "heart")
+                }
+                .buttonStyle(.borderless)
+                .tint(Theme.akzent)
+                .accessibilityLabel("Aufzug merken")
+            }
+
+            Button(zeigeHistorie ? "Historie ausblenden" : "Störungshistorie") {
+                zeigeHistorie.toggle()
+                if zeigeHistorie && historie.isEmpty {
+                    Task {
+                        historie = (try? await AufzugAPI.shared.aufzug(id: lift.id).history) ?? []
+                    }
+                }
+            }
+            .font(.caption)
+            .buttonStyle(.borderless)
+            .tint(Theme.akzent)
+
+            if zeigeHistorie {
+                if historie.isEmpty {
+                    Text("Noch keine Ereignisse erfasst.")
+                        .font(.caption2).foregroundStyle(.secondary)
+                } else {
+                    ForEach(historie.prefix(8), id: \.self) { e in
+                        Text("\(kurzDatum(e.createdAt))  \(eventText(e))")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(lift.description ?? "Aufzug"), \(lift.statusText)")
+    }
+
+    private var statusZeile: String {
+        var s = lift.statusText
+        if let grund = lift.stateExplanation, lift.istDefekt { s += " – \(grund)" }
+        if let seit = lift.defektSeit {
+            s += " (seit \(seit.formatted(.relative(presentation: .named))))"
+        }
+        return s
+    }
+
+    private func eventText(_ e: AufzugEvent) -> String {
+        switch e.event {
+        case "disrupted": return "Ausgefallen" + (e.explanation.map { " – \($0)" } ?? "")
+        case "restored": return "Wieder in Betrieb"
+        case "new": return "Erstmals erfasst"
+        default: return "\(e.oldState ?? "?") → \(e.newState ?? "?")"
+        }
+    }
+
+    private func kurzDatum(_ iso: String) -> String {
+        guard let d = ISO8601DateFormatter().date(from: iso) else { return iso }
+        return d.formatted(date: .numeric, time: .shortened)
+    }
+}
