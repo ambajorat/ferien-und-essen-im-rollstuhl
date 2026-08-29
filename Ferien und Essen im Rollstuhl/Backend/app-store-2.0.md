@@ -11,8 +11,7 @@ Neu in dieser Version:
 - „In deiner Nähe": Bahnhöfe im Umkreis, sortiert nach Distanz – mit Anzeige,
   ob und wie viele Aufzüge gerade defekt sind
 - Detailansicht pro Bahnhof mit Karte, Aufzugsliste und Störungshistorie
-- Merkliste für deine wichtigen Bahnhöfe
-- Push-Benachrichtigungen bei Störungen (anonym über ntfy, kein Konto nötig)
+- Merkliste für deine wichtigen Bahnhöfe und Aufzüge
 
 **KI-Connector für Claude, ChatGPT & Co. (öffentlich)**
 - Alle App-Daten – 84.000 Restaurants, 30.000 Toiletten, 100.000 Parkplätze,
@@ -36,7 +35,7 @@ Neu in 2.0: Live-Aufzugsstatus an DB-Bahnhöfen als eigener Tab – „Bahnhöfe
 ## Keywords (optional aktualisieren)
 
 Bahnhof, Aufzug, DB, S-Bahn, Störung, Rollstuhl, barrierefrei, Toilette,
-Parkplatz, Hotel, Ferienhaus, ntfy, KI, Claude, ChatGPT
+Parkplatz, Hotel, Ferienhaus, KI, Claude, ChatGPT
 
 ## Screenshot-Empfehlung (falls neu geschossen werden)
 

@@ -15,9 +15,6 @@ enum AufzugConfig {
     /// mit gültigem TLS-Zertifikat – deshalb keine ATS-Ausnahme mehr nötig).
     /// Interaktive API-Doku im Browser: /docs
     static let baseURL = URL(string: "https://aufzuege.ploetzlich-querschnitt.de")!
-
-    /// ntfy-Server für Push-Alerts
-    static let ntfyServer = URL(string: "https://ntfy.sh")!
 }
 
 // MARK: - Modelle (Felder entsprechen der REST-API)
@@ -165,28 +162,6 @@ struct AufzugAPI {
             URLQueryItem(name: "limit", value: String(limit)),
         ]
         return try await get(comps.url!)
-    }
-
-    /// Alert-Abo anlegen; gibt die Subscription-ID zurück.
-    func abonniere(liftId: String?, stationNumber: Int?, ntfyTopic: String) async throws -> Int {
-        var req = URLRequest(url: AufzugConfig.baseURL.appending(path: "subscriptions"))
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        var body: [String: Any] = ["channel": "ntfy", "target": ntfyTopic]
-        if let liftId { body["lift_id"] = liftId }
-        if let stationNumber { body["station_number"] = stationNumber }
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        try Self.check(resp)
-        let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return obj?["id"] as? Int ?? -1
-    }
-
-    func kuendigeAbo(id: Int) async throws {
-        var req = URLRequest(url: AufzugConfig.baseURL.appending(path: "subscriptions/\(id)"))
-        req.httpMethod = "DELETE"
-        let (_, resp) = try await URLSession.shared.data(for: req)
-        try Self.check(resp)
     }
 
     private func get<T: Decodable>(_ url: URL) async throws -> T {

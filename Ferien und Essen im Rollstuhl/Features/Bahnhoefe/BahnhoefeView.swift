@@ -17,7 +17,6 @@ struct BahnhoefeView: View {
     @State private var laedtNaehe = false
     @State private var fehler: String?
     @State private var merkliste = AufzugMerkliste.shared
-    @State private var zeigeNtfyHinweis = false
 
     @Environment(LocationService.self) private var location
 
@@ -64,19 +63,6 @@ struct BahnhoefeView: View {
             .navigationDestination(for: AufzugMerkliste.Eintrag.self) { e in
                 BahnhofDetailView(bahnhofName: e.titel, stationNumber: e.stationNumber)
             }
-            .toolbar {
-                if merkliste.hatAktiveAlerts {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            zeigeNtfyHinweis = true
-                        } label: {
-                            Image(systemName: "bell.badge")
-                        }
-                        .tint(Theme.akzent)
-                    }
-                }
-            }
-            .sheet(isPresented: $zeigeNtfyHinweis) { NtfyHinweisView() }
         }
     }
 
@@ -218,7 +204,7 @@ struct BahnhofZeile: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(treffer.name)
-                Text("\(treffer.lifts) Aufzüge")
+                Text("^[\(treffer.lifts) Aufzug](inflect: true)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -251,7 +237,7 @@ struct NaheBahnhofZeile: View {
                 HStack(spacing: 8) {
                     Label(distanzText, systemImage: "location.fill")
                         .foregroundStyle(Theme.akzent)
-                    Text("· \(nahe.lifts) Aufzüge")
+                    Text("· ^[\(nahe.lifts) Aufzug](inflect: true)")
                         .foregroundStyle(.secondary)
                 }
                 .font(.caption)
@@ -280,26 +266,13 @@ struct NaheBahnhofZeile: View {
 
 struct MerklistenZeile: View {
     let eintrag: AufzugMerkliste.Eintrag
-    @State private var merkliste = AufzugMerkliste.shared
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(eintrag.titel)
-                if let sub = eintrag.untertitel {
-                    Text(sub).font(.caption).foregroundStyle(.secondary)
-                }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(eintrag.titel)
+            if let sub = eintrag.untertitel {
+                Text(sub).font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
-            Toggle(isOn: Binding(
-                get: { eintrag.subscriptionId != nil },
-                set: { neu in Task { await merkliste.setzeAlert(id: eintrag.id, aktiv: neu) } }
-            )) {
-                Image(systemName: "bell")
-            }
-            .toggleStyle(.button)
-            .tint(Theme.akzent)
-            .accessibilityLabel("Benachrichtigung bei Störung")
         }
     }
 }

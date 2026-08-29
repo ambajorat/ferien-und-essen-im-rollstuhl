@@ -143,7 +143,8 @@ struct AufzugZeile: View {
             HStack(alignment: .top) {
                 Text(lift.statusSymbol)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(lift.description ?? "Aufzug")
+                    Text(lift.description?.trimmingCharacters(in: .whitespaces).nilIfEmpty
+                         ?? "Aufzug ohne Bezeichnung")
                         .font(.body)
                     Text(statusZeile)
                         .font(.caption)
@@ -191,12 +192,20 @@ struct AufzugZeile: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(lift.description ?? "Aufzug"), \(lift.statusText)")
+        .accessibilityLabel("\(lift.description?.trimmingCharacters(in: .whitespaces).nilIfEmpty ?? "Aufzug ohne Bezeichnung"), \(lift.statusText)")
     }
 
     private var statusZeile: String {
         var s = lift.statusText
-        if let grund = lift.stateExplanation, lift.istDefekt { s += " – \(grund)" }
+        // FaSta liefert oft "not available" als Erklärung – das ist nur Rauschen,
+        // der Status selbst sagt schon "Außer Betrieb". Nur echte Zusatzinfos anzeigen.
+        if let grund = lift.stateExplanation, lift.istDefekt {
+            let g = grund.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let raus = ["not available", "unknown", "inactive", "außer betrieb"]
+            if !raus.contains(where: g.contains) {
+                s += " – \(grund)"
+            }
+        }
         if let seit = lift.defektSeit {
             s += " (seit \(seit.formatted(.relative(presentation: .named))))"
         }
@@ -216,4 +225,8 @@ struct AufzugZeile: View {
         guard let d = ISO8601DateFormatter().date(from: iso) else { return iso }
         return d.formatted(date: .numeric, time: .shortened)
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
