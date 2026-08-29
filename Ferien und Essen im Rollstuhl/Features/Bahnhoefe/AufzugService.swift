@@ -11,13 +11,10 @@ import Foundation
 // MARK: - Konfiguration
 
 enum AufzugConfig {
-    /// Basis-URL der Aufzugsstatus-API (Nginx vor 127.0.0.1:8093).
-    /// TODO: Sobald die finale HTTPS-Domain steht
-    ///       (z. B. https://aufzuege.ploetzlich-querschnitt.de),
-    ///       hier eintragen UND die ATS-Ausnahme in Info.plist
-    ///       (NSAppTransportSecurity → NSExceptionDomains → 92.205.191.144)
-    ///       wieder entfernen.
-    static let baseURL = URL(string: "http://92.205.191.144:8093")!
+    /// Basis-URL der Aufzugsstatus-API (Nginx auf dem VPS vor 127.0.0.1:8093,
+    /// mit gültigem TLS-Zertifikat – deshalb keine ATS-Ausnahme mehr nötig).
+    /// Interaktive API-Doku im Browser: /docs
+    static let baseURL = URL(string: "https://aufzuege.ploetzlich-querschnitt.de")!
 
     /// ntfy-Server für Push-Alerts
     static let ntfyServer = URL(string: "https://ntfy.sh")!

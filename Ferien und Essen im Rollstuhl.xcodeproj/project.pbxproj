@@ -42,9 +42,6 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5EA359323023FAA000AFF62C /* Ferien und Essen im Rollstuhl */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				5EAF000000000000000CFG01 /* Exceptions for "Ferien und Essen im Rollstuhl" folder in "Ferien und Essen im Rollstuhl" target */,
-			);
 			path = "Ferien und Essen im Rollstuhl";
 			sourceTree = "<group>";
 		};
@@ -59,13 +56,6 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		5EAF000000000000000CFG01 /* Exceptions for "Ferien und Essen im Rollstuhl" folder in "Ferien und Essen im Rollstuhl" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				"Config/Info.plist",
-			);
-			target = 5EA3592F3023FAA000AFF62C /* Ferien und Essen im Rollstuhl */;
-		};
 		A11ED1700000000000000014 /* Exceptions for "ToilettenWidget" folder in "ToilettenWidgetExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -382,7 +372,6 @@
 					"*.entitlements",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Ferien und Essen im Rollstuhl/Config/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Barrierefrei unterwegs";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Dein Standort wird nur genutzt, um barrierefreie Orte in deiner Nähe zu zeigen.";
@@ -428,7 +417,6 @@
 					"*.entitlements",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Ferien und Essen im Rollstuhl/Config/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Barrierefrei unterwegs";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Dein Standort wird nur genutzt, um barrierefreie Orte in deiner Nähe zu zeigen.";
