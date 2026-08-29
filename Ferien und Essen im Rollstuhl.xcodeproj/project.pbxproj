@@ -359,7 +359,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Ferien und Essen im Rollstuhl/BarrierefreiUnterwegs.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = GDYQYL67XG;
 				ENABLE_PREVIEWS = YES;
 				EXCLUDED_SOURCE_FILE_NAMES = (
@@ -404,7 +404,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Ferien und Essen im Rollstuhl/BarrierefreiUnterwegs.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = GDYQYL67XG;
 				ENABLE_PREVIEWS = YES;
 				EXCLUDED_SOURCE_FILE_NAMES = (
@@ -448,7 +448,7 @@
 				CODE_SIGN_ENTITLEMENTS = ToilettenWidget/ToilettenWidget.entitlements;
 				CODE_SIGN_ENTITLEMENTS = "Ferien und Essen im Rollstuhl/BarrierefreiUnterwegs.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = GDYQYL67XG;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ToilettenWidget/Info.plist;
@@ -474,7 +474,7 @@
 				CODE_SIGN_ENTITLEMENTS = ToilettenWidget/ToilettenWidget.entitlements;
 				CODE_SIGN_ENTITLEMENTS = "Ferien und Essen im Rollstuhl/BarrierefreiUnterwegs.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = GDYQYL67XG;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ToilettenWidget/Info.plist;
