@@ -15,7 +15,9 @@ struct RootTabView: View {
                 .tabItem { Label("Ferien", systemImage: "house.fill") }
             NaeheView().tag(2)
                 .tabItem { Label("In der Nähe", systemImage: "figure.roll") }
-            InfoView().tag(3)
+            BahnhoefeView().tag(3)
+                .tabItem { Label("Bahnhöfe", systemImage: "tram.fill") }
+            InfoView().tag(4)
                 .tabItem { Label("Info", systemImage: "info.circle") }
         }
         .task {

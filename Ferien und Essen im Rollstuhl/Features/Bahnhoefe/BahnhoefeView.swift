@@ -2,120 +2,200 @@
 //  BahnhoefeView.swift
 //  Barrierefrei unterwegs
 //
-//  Neue Kategorie "Bahnhöfe": Aufzugsstatus suchen, merken, Alerts.
-//  Einstieg als vierte Kategorie in "In der Nähe" (siehe NaeheView).
+//  Eigener Tab „Bahnhöfe": zeigt oben die Bahnhöfe mit Störungen in der Nähe
+//  (aus Standort), darunter Suchtreffer, Merkliste und Attribution.
 //
 
 import SwiftUI
+import CoreLocation
 
 struct BahnhoefeView: View {
     @State private var suchtext = ""
     @State private var treffer: [BahnhofTreffer] = []
-    @State private var laedt = false
+    @State private var naheStoerungen: [BahnhofTreffer] = []
+    @State private var laedtSuche = false
+    @State private var laedtNaehe = false
     @State private var fehler: String?
     @State private var merkliste = AufzugMerkliste.shared
     @State private var zeigeNtfyHinweis = false
 
+    @Environment(LocationService.self) private var location
+
     var body: some View {
-        List {
-            if !merkliste.eintraege.isEmpty && suchtext.isEmpty {
-                Section("Gemerkt") {
-                    ForEach(merkliste.eintraege) { eintrag in
-                        NavigationLink(value: eintrag) {
-                            MerklistenZeile(eintrag: eintrag)
-                        }
-                    }
-                    .onDelete { offsets in
-                        for i in offsets { merkliste.entferne(id: merkliste.eintraege[i].id) }
+        NavigationStack {
+            List {
+                // 1) Standard: Bahnhöfe mit Störungen in der Nähe
+                if suchtext.isEmpty {
+                    naeheSektion
+                    merklistenSektion
+                    einstiegsHinweis
+                } else {
+                    // 2) Suche: Treffer + optional Merkliste-Filter
+                    suchErgebnisse
+                }
+
+                if let fehler {
+                    Section {
+                        Label(fehler, systemImage: "wifi.exclamationmark")
+                            .foregroundStyle(.secondary)
                     }
                 }
-            }
 
-            if let fehler {
                 Section {
-                    Label(fehler, systemImage: "wifi.exclamationmark")
+                    Text("Datenquellen: Deutsche Bahn AG (FaSta, CC BY 4.0) und brokenlifts.org. "
+                         + "Statusänderungen erscheinen mit einigen Minuten Verzögerung.")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
-
-            if !treffer.isEmpty {
-                Section("Bahnhöfe") {
-                    ForEach(treffer) { t in
-                        NavigationLink(value: t) {
-                            BahnhofZeile(treffer: t)
+            .navigationTitle("Bahnhöfe")
+            .searchable(text: $suchtext, prompt: "Bahnhof suchen, z.B. Pinneberg")
+            .autocorrectionDisabled()
+            .overlay { if laedtSuche || laedtNaehe { ProgressView() } }
+            .task { await naeheLaden() }
+            .task(id: suchtext) { await suchen() }
+            .refreshable {
+                await naeheLaden(erzwingen: true)
+                if !suchtext.isEmpty { await suchen(sofort: true) }
+            }
+            .navigationDestination(for: BahnhofTreffer.self) { t in
+                BahnhofDetailView(bahnhofName: t.name, stationNumber: t.stationNumber)
+            }
+            .navigationDestination(for: AufzugMerkliste.Eintrag.self) { e in
+                BahnhofDetailView(bahnhofName: e.titel, stationNumber: e.stationNumber)
+            }
+            .toolbar {
+                if merkliste.hatAktiveAlerts {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            zeigeNtfyHinweis = true
+                        } label: {
+                            Image(systemName: "bell.badge")
                         }
+                        .tint(Theme.akzent)
+                    }
+                }
+            }
+            .sheet(isPresented: $zeigeNtfyHinweis) { NtfyHinweisView() }
+        }
+    }
+
+    // MARK: - Sektionen
+
+    @ViewBuilder private var naeheSektion: some View {
+        if !naheStoerungen.isEmpty {
+            Section("Störungen in deiner Nähe") {
+                ForEach(naheStoerungen) { t in
+                    NavigationLink(value: t) { BahnhofZeile(treffer: t) }
                         .swipeActions(edge: .trailing) {
-                            Button {
-                                merkliste.merkeBahnhof(t)
-                            } label: {
+                            Button { merkliste.merkeBahnhof(t) } label: {
                                 Label("Merken", systemImage: "heart")
                             }
                             .tint(Theme.akzent)
                         }
-                    }
-                }
-            } else if suchtext.count >= 2 && !laedt && fehler == nil {
-                Section {
-                    Text("Kein Bahnhof gefunden. Die Suche kennt alle Bahnhöfe mit "
-                         + "DB-Aufzügen sowie U-/S-Bahnhöfe in Berlin.")
-                        .foregroundStyle(.secondary)
                 }
             }
-
-            if suchtext.isEmpty && merkliste.eintraege.isEmpty {
-                Section {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Label("Bahnhof suchen", systemImage: "magnifyingglass")
-                        Text("Finde heraus, ob die Aufzüge an deinem Bahnhof funktionieren – "
-                             + "und lass dich benachrichtigen, wenn sich etwas ändert.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 4)
-                }
+        } else if location.standort == nil {
+            Section("In der Nähe") {
+                Label("Für die Umgebungsansicht wird dein Standort gebraucht – "
+                      + "in den Einstellungen freigeben oder oben nach einem Bahnhof suchen.",
+                      systemImage: "location.slash")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-
-            Section {
-                Text("Datenquellen: Deutsche Bahn AG (FaSta, CC BY 4.0) und brokenlifts.org. "
-                     + "Statusänderungen erscheinen mit einigen Minuten Verzögerung.")
-                    .font(.caption)
+        } else if !laedtNaehe {
+            Section("In der Nähe") {
+                Label("Keine gemeldeten Störungen im Umkreis – die Aufzüge in deiner "
+                      + "Gegend laufen gerade.",
+                      systemImage: "checkmark.circle")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Bahnhöfe")
-        .searchable(text: $suchtext, prompt: "Bahnhof suchen, z.B. Pinneberg")
-        .autocorrectionDisabled()
-        .overlay { if laedt { ProgressView() } }
-        .task(id: suchtext) {
-            await suchen()
-        }
-        .navigationDestination(for: BahnhofTreffer.self) { t in
-            BahnhofDetailView(bahnhofName: t.name, stationNumber: t.stationNumber)
-        }
-        .navigationDestination(for: AufzugMerkliste.Eintrag.self) { e in
-            BahnhofDetailView(bahnhofName: e.titel, stationNumber: e.stationNumber)
-        }
-        .toolbar {
-            if merkliste.hatAktiveAlerts {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        zeigeNtfyHinweis = true
-                    } label: {
-                        Image(systemName: "bell.badge")
-                    }
-                    .tint(Theme.akzent)
+    }
+
+    @ViewBuilder private var merklistenSektion: some View {
+        if !merkliste.eintraege.isEmpty {
+            Section("Merkliste") {
+                ForEach(merkliste.eintraege) { eintrag in
+                    NavigationLink(value: eintrag) { MerklistenZeile(eintrag: eintrag) }
+                }
+                .onDelete { offsets in
+                    for i in offsets { merkliste.entferne(id: merkliste.eintraege[i].id) }
                 }
             }
         }
-        .sheet(isPresented: $zeigeNtfyHinweis) { NtfyHinweisView() }
     }
 
-    private func suchen() async {
+    @ViewBuilder private var einstiegsHinweis: some View {
+        if naheStoerungen.isEmpty && merkliste.eintraege.isEmpty && location.standort != nil {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Suche nach deinem Bahnhof", systemImage: "magnifyingglass")
+                    Text("Finde heraus, ob die Aufzüge an deinem Bahnhof funktionieren – "
+                         + "und lass dich benachrichtigen, wenn sich etwas ändert.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
+    @ViewBuilder private var suchErgebnisse: some View {
+        if !treffer.isEmpty {
+            Section("Bahnhöfe") {
+                ForEach(treffer) { t in
+                    NavigationLink(value: t) { BahnhofZeile(treffer: t) }
+                        .swipeActions(edge: .trailing) {
+                            Button { merkliste.merkeBahnhof(t) } label: {
+                                Label("Merken", systemImage: "heart")
+                            }
+                            .tint(Theme.akzent)
+                        }
+                }
+            }
+        } else if suchtext.count >= 2 && !laedtSuche && fehler == nil {
+            Section {
+                Text("Kein Bahnhof gefunden. Die Suche kennt alle Bahnhöfe mit "
+                     + "DB-Aufzügen sowie U-/S-Bahnhöfe in Berlin.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - Laden
+
+    private func naeheLaden(erzwingen: Bool = false) async {
+        // Standort holen (nutzt den letzten bekannten, sonst frischen Fix).
+        let standort: CLLocation?
+        if erzwingen {
+            standort = await location.aktuellePosition(erzwingeNeu: true)
+        } else {
+            standort = location.standort ?? (await location.aktuellePosition())
+        }
+        guard let standort else { return }
+
+        laedtNaehe = true; defer { laedtNaehe = false }
+        do {
+            naheStoerungen = try await AufzugAPI.shared.bahnhoefeInDerNaehe(
+                lat: standort.coordinate.latitude,
+                lon: standort.coordinate.longitude)
+            fehler = nil
+        } catch {
+            // Nähe-Fehler nur zeigen, wenn wir auch sonst nichts haben.
+            if merkliste.eintraege.isEmpty { fehler = "Aufzugsdaten gerade nicht erreichbar." }
+        }
+    }
+
+    private func suchen(sofort: Bool = false) async {
         guard suchtext.count >= 2 else { treffer = []; return }
-        // kleines Debounce, damit nicht jeder Tastendruck eine Anfrage auslöst
-        try? await Task.sleep(for: .milliseconds(350))
-        guard !Task.isCancelled else { return }
-        laedt = true; defer { laedt = false }
+        if !sofort {
+            // kleines Debounce, damit nicht jeder Tastendruck eine Anfrage auslöst
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+        }
+        laedtSuche = true; defer { laedtSuche = false }
         do {
             treffer = try await AufzugAPI.shared.sucheBahnhoefe(suchtext)
             fehler = nil
@@ -184,7 +264,8 @@ struct MerklistenZeile: View {
 }
 
 #Preview {
-    NavigationStack { BahnhoefeView() }
+    BahnhoefeView()
+        .environment(LocationService())
         .preferredColorScheme(.dark)
         .tint(Theme.akzent)
 }

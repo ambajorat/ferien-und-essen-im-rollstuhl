@@ -129,6 +129,41 @@ struct AufzugAPI {
         try await get(AufzugConfig.baseURL.appending(path: "disruptions"))
     }
 
+    /// Bahnhöfe mit aktuellen Störungen im Umkreis (clientseitig aus `/disruptions`
+    /// gruppiert und nach Distanz sortiert). Solange das Backend keinen echten
+    /// „nearest stations"-Endpunkt hat, ist das die praktikable Näherung – und
+    /// deckt genau den wichtigsten Fall ab (wo klemmt gerade was).
+    /// TODO: sobald `/stations/near?lat=&lon=&radius_km=` verfügbar ist, umstellen.
+    func bahnhoefeInDerNaehe(lat: Double, lon: Double, radiusKm: Double = 25, limit: Int = 12) async throws -> [BahnhofTreffer] {
+        let alle = try await stoerungen()
+        struct Gruppe { var name: String; var stationNumber: Int?; var lifts = 0; var minDistKm: Double = .infinity }
+        var gruppen: [String: Gruppe] = [:]
+        for a in alle {
+            guard let la = a.lat, let lo = a.lon else { continue }
+            let dist = Self.distanzKm(lat, lon, la, lo)
+            guard dist <= radiusKm else { continue }
+            let schluessel = a.stationNumber.map { "n:\($0)" } ?? "s:\(a.stationName ?? a.id)"
+            var g = gruppen[schluessel] ?? Gruppe(name: a.stationName ?? "Bahnhof \(a.stationNumber.map(String.init) ?? "?")",
+                                                  stationNumber: a.stationNumber)
+            g.lifts += 1
+            g.minDistKm = min(g.minDistKm, dist)
+            gruppen[schluessel] = g
+        }
+        return gruppen.values
+            .sorted { $0.minDistKm < $1.minDistKm }
+            .prefix(limit)
+            .map { BahnhofTreffer(name: $0.name, stationNumber: $0.stationNumber, lifts: $0.lifts, defekt: $0.lifts) }
+    }
+
+    /// Haversine in km – bewusst inline, um sich nicht an CoreLocation zu binden.
+    private static func distanzKm(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
+        let r = 6371.0
+        let p1 = lat1 * .pi / 180, p2 = lat2 * .pi / 180
+        let dp = (lat2 - lat1) * .pi / 180, dl = (lon2 - lon1) * .pi / 180
+        let a = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
+        return 2 * r * asin(min(1, sqrt(a)))
+    }
+
     /// Alert-Abo anlegen; gibt die Subscription-ID zurück.
     func abonniere(liftId: String?, stationNumber: Int?, ntfyTopic: String) async throws -> Int {
         var req = URLRequest(url: AufzugConfig.baseURL.appending(path: "subscriptions"))
