@@ -247,6 +247,12 @@ struct AufzugZeile: View {
         if let seit = lift.defektSeit {
             s += " (seit \(seit.formatted(.relative(presentation: .named))))"
         }
+        // Datenalter offen legen: „In Betrieb" ohne Alter ist gefährlich, wenn wir
+        // seit einer Stunde nichts gehört haben. Bei aktuellen Daten (<15 min) sparen
+        // wir uns die Zeile – iOS-Nutzer werden vom Live-Poll ohnehin erwarten.
+        if lift.datenAlt, let text = lift.lastSeenText {
+            s += " · zuletzt geprüft \(text)"
+        }
         return s
     }
 

@@ -32,6 +32,7 @@ struct Aufzug: Codable, Identifiable, Hashable {
     let state: String           // ACTIVE | INACTIVE | UNKNOWN
     let stateExplanation: String?
     let stateSince: String?
+    let lastSeen: String?       // Zeitpunkt der letzten erfolgreichen Abfrage
     var history: [AufzugEvent]?
 
     enum CodingKeys: String, CodingKey {
@@ -41,10 +42,13 @@ struct Aufzug: Codable, Identifiable, Hashable {
         case operatorName = "operator"
         case stateExplanation = "state_explanation"
         case stateSince = "state_since"
+        case lastSeen = "last_seen"
     }
 
     var istDefekt: Bool { state == "INACTIVE" }
     var statusSymbol: String {
+        // Alte Daten trotz "ACTIVE" grau statt grün – wir haben's nicht bestätigt.
+        if datenAlt && state == "ACTIVE" { return "⚪️" }
         switch state {
         case "ACTIVE": return "🟢"
         case "INACTIVE": return "🔴"
@@ -52,6 +56,7 @@ struct Aufzug: Codable, Identifiable, Hashable {
         }
     }
     var statusText: String {
+        if datenAlt && state == "ACTIVE" { return "Status unklar" }
         switch state {
         case "ACTIVE": return "In Betrieb"
         case "INACTIVE": return "Außer Betrieb"
@@ -61,6 +66,25 @@ struct Aufzug: Codable, Identifiable, Hashable {
     var defektSeit: Date? {
         guard istDefekt, let s = stateSince else { return nil }
         return ISO8601DateFormatter().date(from: s)
+    }
+
+    /// Zeitpunkt der letzten erfolgreichen Abfrage.
+    var lastSeenDate: Date? {
+        guard let s = lastSeen else { return nil }
+        return ISO8601DateFormatter().date(from: s)
+    }
+
+    /// „In Betrieb" ohne Alters-Kontext ist gefährlich: was wenn wir seit 40 min
+    /// nichts gehört haben? true, wenn der letzte Poll mehr als 15 min her ist.
+    var datenAlt: Bool {
+        guard let last = lastSeenDate else { return true }
+        return Date().timeIntervalSince(last) > 15 * 60
+    }
+
+    /// „vor 3 Min." – für die Anzeige neben dem Status.
+    var lastSeenText: String? {
+        guard let last = lastSeenDate else { return nil }
+        return last.formatted(.relative(presentation: .named))
     }
 }
 
