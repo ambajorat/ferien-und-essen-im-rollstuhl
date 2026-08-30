@@ -1,0 +1,117 @@
+package de.bajorat.barrierefreiunterwegs.data
+
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Client für den eigenen Aufzugsstatus-Service (REST-API auf dem VPS).
+ *  Datenquellen serverseitig: DB FaSta, brokenlifts, HVV, KVB, MVG, VGF, BVG …
+ */
+object AufzugApi {
+    private const val BASE = "https://aufzuege.ploetzlich-querschnitt.de"
+    private const val TAG = "AufzugApi"
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    // ---- Modelle -----------------------------------------------------------
+
+    @Serializable
+    data class Aufzug(
+        val id: String,
+        val source: String,
+        val type: String = "ELEVATOR",
+        val station_number: Int? = null,
+        val station_name: String? = null,
+        val description: String? = null,
+        val lat: Double? = null,
+        val lon: Double? = null,
+        val operator: String? = null,
+        val state: String = "UNKNOWN",             // ACTIVE | INACTIVE | UNKNOWN
+        val state_explanation: String? = null,
+        val state_since: String? = null,
+        val last_seen: String? = null,
+    ) {
+        val istDefekt get() = state == "INACTIVE"
+        val statusText get() = when (state) {
+            "ACTIVE" -> if (datenAlt) "Status unklar" else "In Betrieb"
+            "INACTIVE" -> "Außer Betrieb"
+            else -> "Status unbekannt"
+        }
+        val datenAlt: Boolean get() {
+            val iso = last_seen ?: return true
+            val ts = parseIsoToEpoch(iso) ?: return true
+            return (System.currentTimeMillis() - ts) > 15 * 60 * 1000
+        }
+    }
+
+    @Serializable
+    data class BahnhofTreffer(
+        val name: String,
+        val station_number: Int? = null,
+        val lifts: Int,
+        val defekt: Int,
+    )
+
+    @Serializable
+    data class BahnhofNaehe(
+        val name: String,
+        val station_number: Int? = null,
+        val lifts: Int,
+        val defekt: Int,
+        val distance_km: Double,
+        val lat: Double,
+        val lon: Double,
+    )
+
+    // ---- Endpoints ---------------------------------------------------------
+
+    suspend fun bahnhoefeInDerNaehe(
+        lat: Double, lon: Double, radiusKm: Double = 25.0, limit: Int = 20,
+    ): List<BahnhofNaehe> = getList(
+        "/stations/near?lat=$lat&lon=$lon&radius_km=$radiusKm&limit=$limit")
+
+    suspend fun sucheBahnhoefe(query: String): List<BahnhofTreffer> {
+        if (query.length < 2) return emptyList()
+        return getList("/stations/search?q=${urlEnc(query)}")
+    }
+
+    suspend fun aufzuegeVonBahnhof(name: String): List<Aufzug> =
+        getList("/lifts?q=${urlEnc(name)}&limit=200")
+
+    // ---- HTTP-Basics -------------------------------------------------------
+
+    private suspend inline fun <reified T> getList(path: String): List<T> =
+        withContext(Dispatchers.IO) {
+            try {
+                val text = fetchText(BASE + path) ?: return@withContext emptyList()
+                json.decodeFromString<List<T>>(text)
+            } catch (e: Exception) {
+                Log.w(TAG, "getList($path) failed: $e"); emptyList()
+            }
+        }
+
+    private fun fetchText(url: String): String? {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15000; conn.readTimeout = 30000
+        conn.setRequestProperty("Accept", "application/json")
+        conn.setRequestProperty("User-Agent", "BarrierefreiUnterwegs-Android/2.0")
+        return try {
+            if (conn.responseCode == 200) conn.inputStream.bufferedReader().readText() else null
+        } finally { conn.disconnect() }
+    }
+
+    private fun urlEnc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    /** Sehr schlanker ISO-8601-Parser für unsere Server-Timestamps
+     *  (yyyy-MM-ddTHH:mm:ss[+ZZ:zz]). */
+    private fun parseIsoToEpoch(iso: String): Long? = try {
+        java.time.OffsetDateTime.parse(iso).toInstant().toEpochMilli()
+    } catch (_: Exception) {
+        try { java.time.LocalDateTime.parse(iso.take(19))
+            .toInstant(java.time.ZoneOffset.UTC).toEpochMilli() } catch (_: Exception) { null }
+    }
+}

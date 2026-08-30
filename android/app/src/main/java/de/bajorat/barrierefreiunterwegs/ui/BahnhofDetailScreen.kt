@@ -1,0 +1,180 @@
+package de.bajorat.barrierefreiunterwegs.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.bajorat.barrierefreiunterwegs.data.AufzugApi
+import de.bajorat.barrierefreiunterwegs.data.AufzugMerkliste
+
+/** Detailansicht eines Bahnhofs: alle Aufzüge dieses Bahnhofs. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BahnhofDetailScreen(
+    bahnhofName: String,
+    stationNumber: Int?,
+    zurueck: () -> Unit,
+) {
+    val context = LocalContext.current
+    val merkliste = remember { AufzugMerkliste.get(context) }
+    val eintraege by merkliste.eintraege
+
+    val bahnhofMerkId = stationNumber?.let { "station:$it" } ?: "name:$bahnhofName"
+
+    var aufzuege by remember { mutableStateOf<List<AufzugApi.Aufzug>>(emptyList()) }
+    var laedt by remember { mutableStateOf(true) }
+    var fehler by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(bahnhofName) {
+        laedt = true; fehler = null
+        try {
+            var geladen = AufzugApi.aufzuegeVonBahnhof(bahnhofName)
+            if (stationNumber != null) {
+                val exakt = geladen.filter { it.station_number == stationNumber }
+                if (exakt.isNotEmpty()) geladen = exakt
+            }
+            aufzuege = geladen.sortedWith(
+                compareBy({ if (it.istDefekt) 0 else 1 }, { it.description ?: "" }))
+        } catch (e: Exception) {
+            fehler = "Aufzugsdaten gerade nicht erreichbar."
+        } finally { laedt = false }
+    }
+
+    val defekt = aufzuege.count { it.istDefekt }
+
+    Scaffold(topBar = {
+        TopAppBar(title = { Text(bahnhofName) },
+            navigationIcon = {
+                IconButton(onClick = zurueck) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Zurück")
+                }
+            },
+            actions = {
+                IconButton(onClick = {
+                    if (merkliste.istGemerkt(bahnhofMerkId)) merkliste.entferne(bahnhofMerkId)
+                    else merkliste.merkeBahnhof(AufzugApi.BahnhofTreffer(
+                        bahnhofName, stationNumber, aufzuege.size, defekt))
+                }) {
+                    Icon(if (merkliste.istGemerkt(bahnhofMerkId)) Icons.Filled.Favorite
+                         else Icons.Filled.FavoriteBorder,
+                         tint = if (merkliste.istGemerkt(bahnhofMerkId)) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                         contentDescription = "Bahnhof merken")
+                }
+            })
+    }) { pad ->
+        Column(Modifier.padding(pad).padding(horizontal = 16.dp).fillMaxSize()) {
+            KopfKarte(defekt = defekt, gesamt = aufzuege.size,
+                operator = aufzuege.firstOrNull()?.operator)
+
+            if (laedt) {
+                Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else if (fehler != null) {
+                Text(fehler!!, color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(vertical = 12.dp))
+            } else {
+                Text("Aufzüge", fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                LazyColumn(Modifier.weight(1f)) {
+                    items(aufzuege) { lift ->
+                        AufzugZeile(lift, gemerkt = merkliste.istGemerkt(lift.id),
+                            onMerken = {
+                                if (merkliste.istGemerkt(lift.id)) merkliste.entferne(lift.id)
+                                else merkliste.merkeAufzug(lift)
+                            })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KopfKarte(defekt: Int, gesamt: Int, operator: String?) {
+    val ok = defekt == 0
+    val headline = when {
+        gesamt == 0 -> "Keine Aufzugsdaten"
+        ok && gesamt == 1 -> "Aufzug in Betrieb"
+        ok -> "Alle Aufzüge in Betrieb"
+        gesamt == 1 -> "$defekt von $gesamt Aufzug defekt"
+        else -> "$defekt von $gesamt Aufzügen defekt"
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)
+        .clip(RoundedCornerShape(12.dp))
+        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+        .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+            tint = if (ok) Color(0xFF34C759) else Color(0xFFFF453A),
+            contentDescription = null, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(headline, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            if (operator != null)
+                Text(operator, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun AufzugZeile(lift: AufzugApi.Aufzug, gemerkt: Boolean, onMerken: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.Top) {
+        StatusDot(lift.state, lift.datenAlt)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(lift.description?.ifBlank { null } ?: "Aufzug ohne Bezeichnung",
+                fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(statusZeile(lift), fontSize = 12.sp,
+                color = if (lift.istDefekt) Color(0xFFFF6B60)
+                        else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        IconButton(onClick = onMerken) {
+            Icon(if (gemerkt) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                tint = if (gemerkt) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                contentDescription = "Aufzug merken")
+        }
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun StatusDot(state: String, datenAlt: Boolean) {
+    val (bg, fg) = when {
+        datenAlt && state == "ACTIVE" -> Color(0x33999999) to Color(0xFF9A9AA0)
+        state == "ACTIVE" -> Color(0x3334C759) to Color(0xFF34C759)
+        state == "INACTIVE" -> Color(0x33FF453A) to Color(0xFFFF6B60)
+        else -> Color(0x33999999) to Color(0xFF9A9AA0)
+    }
+    Box(Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(fg),
+        contentAlignment = Alignment.Center) {}
+}
+
+private fun statusZeile(lift: AufzugApi.Aufzug): String {
+    var s = lift.statusText
+    if (lift.istDefekt) {
+        val g = (lift.state_explanation ?: "").lowercase()
+        val raus = listOf("not available", "unknown", "inactive", "außer betrieb")
+        if (lift.state_explanation != null && raus.none { it in g }) {
+            s += " – ${lift.state_explanation}"
+        }
+    }
+    if (lift.datenAlt && lift.last_seen != null) {
+        s += " · Daten älter als 15 Min."
+    }
+    return s
+}

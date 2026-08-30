@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Accessible
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Train
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,6 +75,8 @@ fun Haupt(feeds: Feeds) {
             NavigationBarItem(selected = tab == 2, onClick = { tab = 2 },
                 icon = { Icon(Icons.Filled.Accessible, null) }, label = { Text("In der Nähe") })
             NavigationBarItem(selected = tab == 3, onClick = { tab = 3 },
+                icon = { Icon(Icons.Filled.Train, null) }, label = { Text("Bahnhöfe") })
+            NavigationBarItem(selected = tab == 4, onClick = { tab = 4 },
                 icon = { Icon(Icons.Filled.Info, null) }, label = { Text("Info") })
         }
     }) { innen ->
@@ -82,6 +85,7 @@ fun Haupt(feeds: Feeds) {
                 0 -> EssenScreen(feeds, standort, standortHolen)
                 1 -> FerienScreen(feeds, standort, standortHolen)
                 2 -> NaeheScreen(feeds, standortHolen)
+                3 -> BahnhoefeScreen(standortHolen)
                 else -> InfoScreen()
             }
         }
