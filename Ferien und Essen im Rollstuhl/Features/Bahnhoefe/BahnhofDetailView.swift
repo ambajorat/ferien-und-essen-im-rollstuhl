@@ -152,6 +152,23 @@ struct AufzugZeile: View {
                         .foregroundStyle(lift.istDefekt ? .red : .secondary)
                 }
                 Spacer()
+                // Alert-Glocke – nur sichtbar, wenn der Aufzug gemerkt ist
+                if merkliste.istGemerkt(id: lift.id) {
+                    Button {
+                        Task {
+                            await merkliste.setzeAlert(
+                                id: lift.id,
+                                aktiv: !merkliste.hasAlert(id: lift.id))
+                        }
+                    } label: {
+                        Image(systemName: merkliste.hasAlert(id: lift.id) ? "bell.fill" : "bell")
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(Theme.akzent)
+                    .accessibilityLabel(merkliste.hasAlert(id: lift.id)
+                                        ? "Alert deaktivieren"
+                                        : "Alert bei Störung aktivieren")
+                }
                 Button {
                     if merkliste.istGemerkt(id: lift.id) {
                         merkliste.entferne(id: lift.id)
