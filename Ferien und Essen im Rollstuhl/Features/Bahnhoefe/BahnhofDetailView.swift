@@ -71,6 +71,26 @@ struct BahnhofDetailView: View {
         .refreshable { await laden() }
         .task { await laden() }
         .toolbar {
+            // Alert-Bell erscheint erst, wenn der Bahnhof gemerkt ist –
+            // ohne Merken kann man auch nicht abonnieren.
+            if merkliste.istGemerkt(id: bahnhofMerkId), stationNumber != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        Task {
+                            await merkliste.setzeAlert(
+                                id: bahnhofMerkId,
+                                aktiv: !merkliste.hasAlert(id: bahnhofMerkId))
+                        }
+                    } label: {
+                        Image(systemName: merkliste.hasAlert(id: bahnhofMerkId)
+                              ? "bell.fill" : "bell")
+                    }
+                    .tint(Theme.akzent)
+                    .accessibilityLabel(merkliste.hasAlert(id: bahnhofMerkId)
+                                        ? "Alert für diesen Bahnhof deaktivieren"
+                                        : "Alert bei Störung an diesem Bahnhof aktivieren")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     if merkliste.istGemerkt(id: bahnhofMerkId) {
