@@ -52,28 +52,53 @@ jobs:
       - name: assembleRelease (APK)
         run: ./gradlew --no-daemon assembleRelease
 
-      - name: APK umbenennen (mit Versionsname)
-        id: rename
+      - name: APK vorbereiten (fixer Dateiname + versionierte Kopie)
+        id: apk
         run: |
           SRC=app/build/outputs/apk/release/app-release.apk
           VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
-          DST="app/build/outputs/apk/release/barrierefrei-unterwegs-${VER}.apk"
-          mv "$SRC" "$DST"
-          echo "apk=$DST" >> "$GITHUB_OUTPUT"
+          OUT=app/build/outputs/apk/release
+          # Fixer Name für den Direkt-Download-Link auf der Webseite
+          cp "$SRC" "$OUT/barrierefrei-unterwegs.apk"
+          # Versionierte Kopie als GitHub-Artifact / Release-Asset
+          cp "$SRC" "$OUT/barrierefrei-unterwegs-${VER}.apk"
+          echo "fixed=$OUT/barrierefrei-unterwegs.apk" >> "$GITHUB_OUTPUT"
+          echo "versioned=$OUT/barrierefrei-unterwegs-${VER}.apk" >> "$GITHUB_OUTPUT"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
-      - name: APK als Artifact speichern
+      - name: APK als GitHub-Artifact
         uses: actions/upload-artifact@v4
         with:
           name: barrierefrei-unterwegs-apk
-          path: android/${{ steps.rename.outputs.apk }}
+          path: android/${{ steps.apk.outputs.versioned }}
           if-no-files-found: error
+
+      - name: SSH-Key vorbereiten
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: APK auf VPS spiegeln (atomarer Ersatz)
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USER }}
+          DIR:  ${{ secrets.VPS_APK_DIR }}
+        run: |
+          FIX="${{ steps.apk.outputs.fixed }}"
+          scp -i ~/.ssh/id_ed25519 "$FIX" "$USER@$HOST:$DIR/barrierefrei-unterwegs.apk.new"
+          ssh -i ~/.ssh/id_ed25519 "$USER@$HOST" \
+            "mv -f '$DIR/barrierefrei-unterwegs.apk.new' '$DIR/barrierefrei-unterwegs.apk' && \
+             chmod 644 '$DIR/barrierefrei-unterwegs.apk'"
 
       - name: GitHub Release erzeugen (bei Tag)
         if: startsWith(github.ref, 'refs/tags/android-v')
         uses: softprops/action-gh-release@v2
         with:
-          name: Android ${{ steps.rename.outputs.version }}
+          name: Android ${{ steps.apk.outputs.version }}
           tag_name: ${{ github.ref_name }}
-          files: android/${{ steps.rename.outputs.apk }}
+          files: android/${{ steps.apk.outputs.versioned }}
           generate_release_notes: true
