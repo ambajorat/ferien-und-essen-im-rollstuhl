@@ -23,26 +23,25 @@ from PIL import Image, ImageDraw, ImageFont
 # --- App-Store 6.9"-Zielformat ---------------------------------------------
 W, H = 1320, 2868
 
-# --- Layout-Konstanten -----------------------------------------------------
-PAD_TOP = 130        # Marketing-Bereich Beginn
-TITLE_SIZE = 132
-SUB_SIZE = 56
-TITLE_SUB_GAP = 40   # Abstand Titel → Untertitel
-MARKETING_H = 560    # Höhe des Marketing-Bereichs (Phone startet darunter)
+# --- Layout-Konstanten (kalibriert an den bestehenden Store-Frames) --------
+PAD_TOP = 155        # Marketing-Bereich Beginn
+TITLE_SIZE = 155     # Titel weiß extra-bold – sehr groß
+SUB_SIZE = 62        # Untertitel grau, ca. 40 % vom Titel
+TITLE_SUB_GAP = 60   # Abstand Titel → Untertitel
 
-# Phone-Frame
-PHONE_LEFT = 70
-PHONE_TOP = 560
-PHONE_RIGHT = W - 70
-PHONE_BOTTOM = H + 200         # ragt aus dem Bild raus (App-Store-Standard)
-PHONE_RADIUS = 74
-BEZEL_WIDTH = 18
-BEZEL_COLOR = (28, 28, 34, 255)
-SCREEN_RADIUS = 58
+# Phone-Frame – dickerer Bezel, viel rundere Ecken
+PHONE_LEFT = 110
+PHONE_TOP = 620
+PHONE_RIGHT = W - 110
+PHONE_BOTTOM = H + 300         # ragt aus dem Bild raus (App-Store-Standard)
+PHONE_RADIUS = 108
+BEZEL_WIDTH = 34
+BEZEL_COLOR = (18, 18, 22, 255)
+SCREEN_RADIUS = 84
 
-BG = (14, 14, 16, 255)         # Bildschirm-Hintergrund
+BG = (14, 14, 16, 255)         # Rahmen-Hintergrund (fast schwarz)
 WHITE = (255, 255, 255, 255)
-GREY = (142, 142, 147, 255)
+GREY = (150, 150, 155, 255)    # etwas heller als iOS-Standard – wirkt in dark besser
 
 # --- SF Pro Pfade (macOS System) -------------------------------------------
 SF_PRO_HEAVY = "/System/Library/Fonts/SFCompact.ttf"     # Compact hat Weights 400-900
