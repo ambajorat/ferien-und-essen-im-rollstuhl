@@ -39,6 +39,16 @@
 		A11ED1700000000000000001 /* ToilettenWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ToilettenWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A11ED1700000000000000014 /* Exceptions for "ToilettenWidget" folder in "ToilettenWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A11ED1700000000000000006 /* ToilettenWidgetExtension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5EA359323023FAA000AFF62C /* Ferien und Essen im Rollstuhl */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -52,16 +62,6 @@
 			);
 			path = ToilettenWidget;
 			sourceTree = "<group>";
-		};
-/* End PBXFileSystemSynchronizedRootGroup section */
-
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		A11ED1700000000000000014 /* Exceptions for "ToilettenWidget" folder in "ToilettenWidgetExtension" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Info.plist,
-			);
-			target = A11ED1700000000000000006 /* ToilettenWidgetExtension */;
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
@@ -83,11 +83,20 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		5E848F593043980B00EA491D /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				A11ED1700000000000000002 /* ToilettenWidget */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
 		5EA359273023FAA000AFF62C = {
 			isa = PBXGroup;
 			children = (
 				5EA359323023FAA000AFF62C /* Ferien und Essen im Rollstuhl */,
 				5EA359313023FAA000AFF62C /* Products */,
+				5E848F593043980B00EA491D /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -150,14 +159,6 @@
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
-
-/* Begin PBXTargetDependency section */
-		A11ED1700000000000000011 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = A11ED1700000000000000006 /* ToilettenWidgetExtension */;
-			targetProxy = A11ED1700000000000000010 /* PBXContainerItemProxy */;
-		};
-/* End PBXTargetDependency section */
 
 /* Begin PBXProject section */
 		5EA359283023FAA000AFF62C /* Project object */ = {
@@ -229,6 +230,14 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A11ED1700000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A11ED1700000000000000006 /* ToilettenWidgetExtension */;
+			targetProxy = A11ED1700000000000000010 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		5EA359393023FAA200AFF62C /* Debug */ = {
@@ -359,7 +368,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Ferien und Essen im Rollstuhl/BarrierefreiUnterwegs.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = GDYQYL67XG;
 				ENABLE_PREVIEWS = YES;
 				EXCLUDED_SOURCE_FILE_NAMES = (
@@ -372,6 +381,7 @@
 					"*.entitlements",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Ferien-und-Essen-im-Rollstuhl-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Barrierefrei unterwegs";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Dein Standort wird nur genutzt, um barrierefreie Orte in deiner Nähe zu zeigen.";
@@ -404,7 +414,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Ferien und Essen im Rollstuhl/BarrierefreiUnterwegs.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = GDYQYL67XG;
 				ENABLE_PREVIEWS = YES;
 				EXCLUDED_SOURCE_FILE_NAMES = (
@@ -417,6 +427,7 @@
 					"*.entitlements",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Ferien-und-Essen-im-Rollstuhl-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Barrierefrei unterwegs";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Dein Standort wird nur genutzt, um barrierefreie Orte in deiner Nähe zu zeigen.";
@@ -445,7 +456,6 @@
 		A11ED1700000000000000008 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = ToilettenWidget/ToilettenWidget.entitlements;
 				CODE_SIGN_ENTITLEMENTS = "Ferien und Essen im Rollstuhl/BarrierefreiUnterwegs.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 3;
@@ -471,7 +481,6 @@
 		A11ED1700000000000000009 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = ToilettenWidget/ToilettenWidget.entitlements;
 				CODE_SIGN_ENTITLEMENTS = "Ferien und Essen im Rollstuhl/BarrierefreiUnterwegs.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 3;
