@@ -26,7 +26,7 @@ android {
             val propsFile = rootProject.file("keystore.properties")
             if (propsFile.exists()) {
                 props.load(FileInputStream(propsFile))
-                storeFile = file(props["storeFile"] as String)
+                storeFile = rootProject.file(props["storeFile"] as String)
                 storePassword = props["storePassword"] as String
                 keyAlias = props["keyAlias"] as String
                 keyPassword = props["keyPassword"] as String
