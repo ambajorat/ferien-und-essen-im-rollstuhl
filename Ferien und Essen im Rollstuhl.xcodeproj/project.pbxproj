@@ -458,7 +458,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "Ferien und Essen im Rollstuhl/BarrierefreiUnterwegs.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = GDYQYL67XG;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ToilettenWidget/Info.plist;
@@ -483,7 +483,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "Ferien und Essen im Rollstuhl/BarrierefreiUnterwegs.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = GDYQYL67XG;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ToilettenWidget/Info.plist;
