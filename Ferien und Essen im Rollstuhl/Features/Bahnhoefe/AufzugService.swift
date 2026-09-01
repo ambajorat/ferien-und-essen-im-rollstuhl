@@ -46,6 +46,7 @@ struct Aufzug: Codable, Identifiable, Hashable {
     }
 
     var istDefekt: Bool { state == "INACTIVE" }
+    var istUnbekannt: Bool { state == "UNKNOWN" }
     var statusSymbol: String {
         // Alte Daten trotz "ACTIVE" grau statt grün – wir haben's nicht bestätigt.
         if datenAlt && state == "ACTIVE" { return "⚪️" }

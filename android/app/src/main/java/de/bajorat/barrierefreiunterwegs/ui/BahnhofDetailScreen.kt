@@ -77,6 +77,7 @@ fun BahnhofDetailScreen(
     }) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp).fillMaxSize()) {
             KopfKarte(defekt = defekt, gesamt = aufzuege.size,
+                alleUnbekannt = aufzuege.isNotEmpty() && aufzuege.all { it.state == "UNKNOWN" },
                 operator = aufzuege.firstOrNull()?.operator)
 
             if (laedt) {
@@ -105,10 +106,11 @@ fun BahnhofDetailScreen(
 }
 
 @Composable
-private fun KopfKarte(defekt: Int, gesamt: Int, operator: String?) {
+private fun KopfKarte(defekt: Int, gesamt: Int, alleUnbekannt: Boolean, operator: String?) {
     val ok = defekt == 0
     val headline = when {
         gesamt == 0 -> "Keine Aufzugsdaten"
+        alleUnbekannt -> "$gesamt Aufzugsstandorte · kein Live-Status"
         ok && gesamt == 1 -> "Aufzug in Betrieb"
         ok -> "Alle Aufzüge in Betrieb"
         gesamt == 1 -> "$defekt von $gesamt Aufzug defekt"
@@ -118,8 +120,17 @@ private fun KopfKarte(defekt: Int, gesamt: Int, operator: String?) {
         .clip(RoundedCornerShape(12.dp))
         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
         .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning,
-            tint = if (ok) Color(0xFF34C759) else Color(0xFFFF453A),
+        val icon = when {
+            alleUnbekannt -> Icons.Filled.HelpOutline
+            ok -> Icons.Filled.CheckCircle
+            else -> Icons.Filled.Warning
+        }
+        val tint = when {
+            alleUnbekannt -> Color(0xFF9A9AA0)
+            ok -> Color(0xFF34C759)
+            else -> Color(0xFFFF453A)
+        }
+        Icon(icon, tint = tint,
             contentDescription = null, modifier = Modifier.size(28.dp))
         Spacer(Modifier.width(12.dp))
         Column {

@@ -18,6 +18,9 @@ struct BahnhofDetailView: View {
     @State private var merkliste = AufzugMerkliste.shared
 
     private var defekte: Int { aufzuege.filter(\.istDefekt).count }
+    private var alleUnbekannt: Bool {
+        !aufzuege.isEmpty && aufzuege.allSatisfy(\.istUnbekannt)
+    }
     private var bahnhofMerkId: String {
         stationNumber.map { "station:\($0)" } ?? "name:\(bahnhofName)"
     }
@@ -26,14 +29,19 @@ struct BahnhofDetailView: View {
         List {
             Section {
                 HStack {
-                    Image(systemName: defekte == 0 ? "checkmark.circle.fill"
-                                                   : "exclamationmark.triangle.fill")
+                    Image(systemName: alleUnbekannt ? "questionmark.circle.fill"
+                                    : defekte == 0  ? "checkmark.circle.fill"
+                                                    : "exclamationmark.triangle.fill")
                         .font(.title2)
-                        .foregroundStyle(defekte == 0 ? .green : .red)
+                        .foregroundStyle(alleUnbekannt ? .gray
+                                       : defekte == 0  ? .green
+                                                       : .red)
                     VStack(alignment: .leading) {
-                        Text(defekte == 0
-                             ? (aufzuege.count == 1 ? "Aufzug in Betrieb" : "Alle Aufzüge in Betrieb")
-                             : "\(defekte) von \(aufzuege.count) \(aufzuege.count == 1 ? "Aufzug" : "Aufzügen") defekt")
+                        Text(alleUnbekannt
+                             ? "\(aufzuege.count) Aufzugsstandorte · kein Live-Status"
+                             : defekte == 0
+                                ? (aufzuege.count == 1 ? "Aufzug in Betrieb" : "Alle Aufzüge in Betrieb")
+                                : "\(defekte) von \(aufzuege.count) \(aufzuege.count == 1 ? "Aufzug" : "Aufzügen") defekt")
                             .font(.headline)
                         if let op = aufzuege.first?.operatorName {
                             Text(op).font(.caption).foregroundStyle(.secondary)
