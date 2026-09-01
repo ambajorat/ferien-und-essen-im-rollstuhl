@@ -43,8 +43,8 @@ struct BahnhoefeView: View {
                 Section {
                     Text("Live-Status: Deutsche Bahn (FaSta, CC BY 4.0), BVG Berlin, HVV Hamburg, "
                          + "KVB Köln, MVG München, VGF Frankfurt, BOGESTRA Bochum, brokenlifts.org. "
-                         + "Wien: Aufzugsstandorte aus Stadt Wien OGD; Schweiz: aus OpenStreetMap – "
-                         + "beide ohne Live-Status. "
+                         + "Wien: Aufzugsstandorte aus Stadt Wien OGD; Österreich und Schweiz: "
+                         + "aus OpenStreetMap – alle ohne Live-Status. "
                          + "Statusänderungen erscheinen mit einigen Minuten Verzögerung.")
                         .font(.caption)
                         .foregroundStyle(.secondary)

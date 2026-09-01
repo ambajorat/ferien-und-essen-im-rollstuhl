@@ -11,7 +11,7 @@ import java.net.URLEncoder
 
 /** Client für den eigenen Aufzugsstatus-Service (REST-API auf dem VPS).
  *  Datenquellen serverseitig: DB FaSta, brokenlifts, HVV, KVB, MVG, VGF, BVG,
- *  BOGESTRA (Live-Status) sowie Stadt Wien OGD + OpenStreetMap Schweiz
+ *  BOGESTRA (Live-Status) sowie Stadt Wien OGD + OpenStreetMap Österreich/Schweiz
  *  (Aufzugsstandorte ohne Live-Status).
  */
 object AufzugApi {
