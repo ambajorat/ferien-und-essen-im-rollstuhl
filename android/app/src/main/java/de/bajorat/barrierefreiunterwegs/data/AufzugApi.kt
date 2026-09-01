@@ -10,7 +10,8 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** Client für den eigenen Aufzugsstatus-Service (REST-API auf dem VPS).
- *  Datenquellen serverseitig: DB FaSta, brokenlifts, HVV, KVB, MVG, VGF, BVG …
+ *  Datenquellen serverseitig: DB FaSta, brokenlifts, HVV, KVB, MVG, VGF, BVG,
+ *  BOGESTRA (Live-Status) sowie Stadt Wien OGD (Aufzugsstandorte ohne Live-Status).
  */
 object AufzugApi {
     private const val BASE = "https://aufzuege.ploetzlich-querschnitt.de"

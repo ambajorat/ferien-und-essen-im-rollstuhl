@@ -62,7 +62,9 @@ struct InfoView: View {
                     Link("© OpenStreetMap-Mitwirkende", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
                     Text("Restaurants, Toiletten, Parkplätze und Hotels stammen zum großen Teil aus OpenStreetMap/Wheelmap (Community-Daten, nicht persönlich geprüft). Alle Angaben ohne Gewähr – im Zweifel vor dem Besuch telefonisch gegenprüfen.")
                         .font(.footnote).foregroundStyle(.secondary)
-                    Text("Aufzugsdaten: Deutsche Bahn AG (FaSta, CC BY 4.0) und brokenlifts.org.")
+                    Text("Live-Aufzugsstatus: Deutsche Bahn (FaSta, CC BY 4.0), BVG Berlin, HVV Hamburg, "
+                         + "KVB Köln, MVG München, VGF Frankfurt, BOGESTRA Bochum, brokenlifts.org. "
+                         + "Wien: Aufzugsstandorte aus Stadt Wien OGD (ohne Live-Status).")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Bewertungen & Vorschläge") {
