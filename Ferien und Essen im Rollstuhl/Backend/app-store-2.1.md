@@ -14,6 +14,6 @@ Datenquellen für Standorte: Stadt Wien Open Data (Wien) und OpenStreetMap (Öst
 ## Metadaten
 
 - MARKETING_VERSION: 2.1
-- CURRENT_PROJECT_VERSION (iOS Build): 5
+- CURRENT_PROJECT_VERSION (iOS Build): 1  (frisch pro Marketing-Version, bei Apple ok)
 - versionCode (Android): 9
 - versionName (Android): 2.1.0
