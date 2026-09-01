@@ -38,7 +38,7 @@ struct InfoView: View {
             List {
                 Section {
                     Text("Barrierefrei unterwegs – barrierefreie Restaurants, Unterkünfte, Toiletten und Parkplätze, kuratiert von André M. Bajorat.")
-                    Link("ploetzlich-querschnitt.de", destination: URL(string: "https://ploetzlich-querschnitt.de")!)
+                    Link("barrierefrei-unterwegs.info", destination: URL(string: "https://barrierefrei-unterwegs.info")!)
                     LabeledContent("Version", value: Self.versionsText)
                 } header: {
                     Text("Über")

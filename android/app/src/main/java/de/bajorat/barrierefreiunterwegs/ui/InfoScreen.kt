@@ -30,7 +30,7 @@ fun InfoScreen() {
 
         Karte("Über") {
             Text("Barrierefrei unterwegs – barrierefreie Restaurants, Unterkünfte, Toiletten und Parkplätze, kuratiert von André M. Bajorat.")
-            Zeile(Icons.Filled.Language, "ploetzlich-querschnitt.de") {
+            Zeile(Icons.Filled.Language, "barrierefrei-unterwegs.info") {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppConfig.WEBSITE)))
             }
             Text("Version ${de.bajorat.barrierefreiunterwegs.BuildConfig.VERSION_NAME} " +

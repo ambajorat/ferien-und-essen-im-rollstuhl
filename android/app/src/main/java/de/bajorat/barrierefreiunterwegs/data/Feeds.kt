@@ -23,7 +23,7 @@ object AppConfig {
     const val RESTAURANTS = "https://restaurants.ploetzlich-querschnitt.de/barrierefreie-restaurants.json"
     const val UNTERKUENFTE = "https://ferienhaeuser.ploetzlich-querschnitt.de/unterkuenfte.json"
     const val ORTE = "https://ferienhaeuser.ploetzlich-querschnitt.de/barrierefreie-orte.json"
-    const val WEBSITE = "https://ploetzlich-querschnitt.de"
+    const val WEBSITE = "https://barrierefrei-unterwegs.info"
     const val APK_URL = "https://restaurants.ploetzlich-querschnitt.de/downloads/barrierefrei-unterwegs.apk"
     const val KONTAKT = "b@jorat.de"
     // Supabase (nur Vorschläge einreichen; anon-Keys wie in der iOS-App)

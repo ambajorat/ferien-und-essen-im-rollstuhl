@@ -64,7 +64,7 @@ struct Nutzungsbedingungen: View {
 
             Section("Kontakt") {
                 Link("E-Mail an den Betreiber", destination: URL(string: "mailto:\(AppConfig.kontaktEmail)")!)
-                Link("ploetzlich-querschnitt.de", destination: URL(string: "https://ploetzlich-querschnitt.de")!)
+                Link("barrierefrei-unterwegs.info", destination: URL(string: "https://barrierefrei-unterwegs.info")!)
             }
         }
         .navigationTitle("Nutzungsbedingungen")
