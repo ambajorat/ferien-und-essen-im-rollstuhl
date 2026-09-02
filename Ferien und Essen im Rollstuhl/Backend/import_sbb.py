@@ -30,7 +30,8 @@ Deployment (VPS):
     systemctl daemon-reload && systemctl enable --now sbb-import.timer
 """
 from __future__ import annotations
-import json, logging, os, sqlite3, sys, time, urllib.error, urllib.request
+import json, logging, math, os, sqlite3, sys, time, urllib.error, urllib.request
+from collections import defaultdict
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -110,6 +111,53 @@ def hole_aufzuege(token: str | None) -> list[dict]:
         rows = rows["data"]
     return [r for r in rows if str(r.get("type") or "").upper() == "T11"]
 
+# ---------- Merge mit vorhandenen OSM-Bahnhöfen ---------------------------
+#
+# OSM-Schweiz hat für den gleichen Bahnhof „Zürich Hauptbahnhof" – SBB nennt
+# ihn „Zürich HB". Ohne Merge kriegt die App zwei getrennte Einträge zu sehen.
+# Wir suchen daher für jede SBB-Station den nächstgelegenen bereits bekannten
+# Bahnhof im Umkreis (Radius unten) und übernehmen dessen Namen als Kanon.
+# Zusätzlich löschen wir die alten OSM-Lifts dieses Bahnhofs (SBB liefert
+# den echten Bestand mit Live-Status – die geratenen OSM-Punkte werden
+# überflüssig). Der Prozess ist idempotent: er läuft alle 5 Min und heilt
+# auch das kurzzeitige Duplikatfenster nach dem wöchentlichen OSM-Refresh.
+
+MERGE_RADIUS_KM = 0.3   # 300 m: eng genug für „am selben Bahnhof"
+
+def haversine_km(a_lat: float, a_lon: float, b_lat: float, b_lon: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(a_lat), math.radians(b_lat)
+    dp = math.radians(b_lat - a_lat)
+    dl = math.radians(b_lon - a_lon)
+    h = math.sin(dp/2)**2 + math.cos(p1)*math.cos(p2)*math.sin(dl/2)**2
+    return 2 * r * math.asin(math.sqrt(h))
+
+def bekannte_bahnhoefe(conn: sqlite3.Connection) -> list[tuple[str, float, float]]:
+    """Alle Bahnhöfe (name, lat, lon) aus lifts, gemittelt über die dortigen
+    Lifts. SBB-Quellen ignorieren wir, damit unser Match nicht zirkulär wird."""
+    rows = conn.execute("""
+        SELECT station_name, AVG(lat), AVG(lon)
+        FROM lifts
+        WHERE station_name IS NOT NULL
+          AND lat IS NOT NULL AND lon IS NOT NULL
+          AND source <> 'sbb'
+        GROUP BY station_name
+    """).fetchall()
+    return [(n, la, lo) for n, la, lo in rows if la is not None and lo is not None]
+
+def kanon_name(bekannt: list[tuple[str, float, float]],
+               sbb_name: str, lat: float, lon: float) -> tuple[str, str | None]:
+    """Nächstgelegener bekannter Bahnhof im Merge-Radius, sonst SBB-Name.
+    Rückgabe: (name_der_gilt, name_des_osm_treffers_für_lift_purge_oder_None)."""
+    naechster: tuple[str, float] | None = None
+    for name, la, lo in bekannt:
+        d = haversine_km(lat, lon, la, lo)
+        if d <= MERGE_RADIUS_KM and (naechster is None or d < naechster[1]):
+            naechster = (name, d)
+    if naechster is None:
+        return sbb_name, None
+    return naechster[0], naechster[0]
+
 # ---------- SQLite-Upsert -------------------------------------------------
 
 DDL = """
@@ -152,40 +200,86 @@ ON CONFLICT(id) DO UPDATE SET
   updated_at     = excluded.updated_at
 """
 
-def upsert_alle(conn: sqlite3.Connection, rows: list[dict], stationen: dict[str, dict]) -> tuple[int, int]:
+def upsert_alle(conn: sqlite3.Connection, rows: list[dict],
+                stationen: dict[str, dict]) -> tuple[int, int, int]:
+    """Fügt SBB-Lifts ein und räumt kollidierende OSM-Lifts weg.
+    Rückgabe: (upserts_ok, ohne_geo, geloeschte_osm_lifts)."""
     conn.executescript(DDL)
     jetzt = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    ohne_geo = 0
-    ok = 0
+
+    # 1) Gruppen bilden: BPUIC → Rows. Bahnhöfe ohne BPUIC bleiben eigenständig.
+    gruppen: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
         aks = (r.get("aks_id") or "").strip()
         if not aks:
             continue
         bpuic = (r.get("bpuic") or "").strip()
-        name  = (r.get("bezeichnung_offiziell") or "").strip()
-        desc  = (r.get("description") or "").strip() or None
-        state = normalisiere_state(r.get("operational"))
-        stand = (r.get("ts") or "").strip() or jetzt
-        geo   = stationen.get(bpuic) or {}
-        lat   = geo.get("lat")
-        lon   = geo.get("lon")
-        if lat is None:
-            ohne_geo += 1
-        conn.execute(UPSERT, (
-            f"sbb:{aks}",                  # id
-            aks,                           # source_id
-            int(bpuic) if bpuic.isdigit() else None,
-            name or None,
-            desc,
-            lat, lon,
-            state,
-            stand,                         # state_since (grob)
-            jetzt,                         # last_seen
-            jetzt,                         # updated_at
-        ))
-        ok += 1
+        # Ohne BPUIC keine Merge-Chance; gehen als eigene Bucket in.
+        schluessel = bpuic or f"noid:{aks}"
+        gruppen[schluessel].append(r)
+
+    bekannt = bekannte_bahnhoefe(conn)
+    LOG.info("Bekannte Bahnhöfe (nicht-SBB) mit Geo: %d", len(bekannt))
+
+    ok = 0
+    ohne_geo = 0
+    geloescht = 0
+    schon_bereinigt: set[str] = set()
+
+    # 2) Pro Gruppe: Kanon-Name ermitteln, ggf. OSM-Lifts wegräumen, upserten.
+    for schluessel, gruppe in gruppen.items():
+        beispiel = gruppe[0]
+        bpuic = (beispiel.get("bpuic") or "").strip()
+        sbb_name = (beispiel.get("bezeichnung_offiziell") or "").strip() or None
+        geo = stationen.get(bpuic) or {}
+        lat_g = geo.get("lat")
+        lon_g = geo.get("lon")
+
+        # Kanon-Namen finden (nur wenn wir Koordinaten haben).
+        name_final = sbb_name
+        osm_treffer: str | None = None
+        if lat_g is not None and lon_g is not None and sbb_name:
+            name_final, osm_treffer = kanon_name(bekannt, sbb_name, lat_g, lon_g)
+        elif sbb_name is None:
+            LOG.warning("SBB-Row ohne Bezeichnung übersprungen: %r", beispiel.get("aks_id"))
+            continue
+
+        # OSM-Lifts an diesem Kanon-Bahnhof einmal (pro Lauf) löschen.
+        if osm_treffer and osm_treffer not in schon_bereinigt:
+            n = conn.execute(
+                "DELETE FROM lifts WHERE station_name = ? AND source <> 'sbb'",
+                (osm_treffer,)
+            ).rowcount or 0
+            if n:
+                LOG.info("OSM-Lifts am Bahnhof %r entfernt (durch SBB ersetzt): %d",
+                         osm_treffer, n)
+            geloescht += n
+            schon_bereinigt.add(osm_treffer)
+
+        # Alle Lifts der Gruppe unter dem Kanon-Namen upserten.
+        for r in gruppe:
+            aks   = (r.get("aks_id") or "").strip()
+            desc  = (r.get("description") or "").strip() or None
+            state = normalisiere_state(r.get("operational"))
+            stand = (r.get("ts") or "").strip() or jetzt
+            if lat_g is None:
+                ohne_geo += 1
+            conn.execute(UPSERT, (
+                f"sbb:{aks}",
+                aks,
+                int(bpuic) if bpuic.isdigit() else None,
+                name_final,
+                desc,
+                lat_g, lon_g,
+                state,
+                stand,
+                jetzt,
+                jetzt,
+            ))
+            ok += 1
+
     conn.commit()
-    return ok, ohne_geo
+    return ok, ohne_geo, geloescht
 
 # ---------- Main ----------------------------------------------------------
 
@@ -205,8 +299,9 @@ def main() -> int:
         return 1
     LOG.info("SBB-Aufzüge geladen: %d (Zurich + wachsend)", len(rows))
     with sqlite3.connect(DB_PATH) as conn:
-        ok, ohne_geo = upsert_alle(conn, rows, stationen)
-    LOG.info("Upsert fertig: %d Zeilen, davon %d ohne Koordinaten", ok, ohne_geo)
+        ok, ohne_geo, geloescht = upsert_alle(conn, rows, stationen)
+    LOG.info("Upsert fertig: %d Zeilen, %d ohne Koordinaten, %d alte OSM-Lifts ersetzt",
+             ok, ohne_geo, geloescht)
     return 0
 
 if __name__ == "__main__":
