@@ -196,7 +196,9 @@ def main() -> int:
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, RuntimeError) as e:
         LOG.error("CKAN-Discovery fehlgeschlagen: %s", e); return 1
     try:
-        roh = _http(url, {"Authorization": f"Bearer {token}"}, timeout=180)
+        # data.opentransportdata.swiss lehnt Bearer-Header ab (400) – ist
+        # aber öffentlich, also einfach ohne Auth ziehen.
+        roh = _http(url, {}, timeout=180)
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as e:
         LOG.error("CSV-Download fehlgeschlagen: %s", e); return 1
     LOG.info("CSV geladen: %.1f KB", len(roh) / 1024)
