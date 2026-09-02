@@ -59,6 +59,15 @@ fun InfoScreen() {
             Text("Restaurants, Toiletten, Parkplätze und Hotels stammen zum großen Teil aus OpenStreetMap/Wheelmap " +
                 "(Community-Daten, nicht persönlich geprüft). Alle Angaben ohne Gewähr – im Zweifel vor dem Besuch " +
                 "telefonisch gegenprüfen.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Live-Aufzugsstatus: Deutsche Bahn (FaSta, CC BY 4.0), BVG Berlin, HVV Hamburg, " +
+                "KVB Köln, MVG München, VGF Frankfurt, BOGESTRA Bochum, brokenlifts.org. " +
+                "Wien: Aufzugsstandorte aus Stadt Wien OGD (ohne Live-Status). " +
+                "Österreich (übrige): OpenStreetMap (ohne Live-Status). " +
+                "Schweiz: Rollstuhl-Zugänglichkeit pro Bahnhof aus SBB BehiG " +
+                "(autonom / mit Assistenz / nicht barrierefrei); Aufzugsstandorte " +
+                "aus OpenStreetMap – Live-Aufzugsstatus für die Schweiz aktuell " +
+                "nicht öffentlich verfügbar.",
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Karte("Kontakt & Rechtliches") {

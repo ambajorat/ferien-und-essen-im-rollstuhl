@@ -142,6 +142,55 @@ struct BahnhofNaehe: Codable, Identifiable, Hashable {
     }
 }
 
+/// Antwort von `GET /stations/access` – Rollstuhl-Zugänglichkeit eines
+/// CH-Bahnhofs aus der offiziellen BehiG-Bestandsaufnahme (SBB BfR).
+struct RollstuhlZugang: Codable, Hashable {
+    /// `autonom` – selbstständig zugänglich (mind. eine Kante ohne Hilfe befahrbar)
+    /// `mit_assistenz` – nur mit Voranmeldung / Ersatztransport
+    /// `nicht_barrierefrei` – aktuell nicht rollstuhlgeeignet
+    let level: String
+    let kantenGesamt: Int
+    let kantenAutonom: Int
+    let kantenAssistenz: Int
+    let validFrom: String?
+    let validTo: String?
+
+    enum CodingKeys: String, CodingKey {
+        case level
+        case kantenGesamt = "kanten_gesamt"
+        case kantenAutonom = "kanten_autonom"
+        case kantenAssistenz = "kanten_assistenz"
+        case validFrom = "valid_from"
+        case validTo = "valid_to"
+    }
+
+    /// Sprech-Text für die App.
+    var text: String {
+        switch level {
+        case "autonom":
+            return kantenGesamt == 1
+                ? "Selbstständig rollstuhlzugänglich"
+                : "\(kantenAutonom) von \(kantenGesamt) Bahnsteig-Kanten selbstständig zugänglich"
+        case "mit_assistenz":
+            return "Nur mit Voranmeldung – Assistenz oder Ersatztransport nötig"
+        case "nicht_barrierefrei":
+            return "Nicht rollstuhlzugänglich"
+        default:
+            return "Zugänglichkeit unbekannt"
+        }
+    }
+
+    /// SF-Symbol passend zum Level.
+    var symbol: String {
+        switch level {
+        case "autonom": return "figure.roll"
+        case "mit_assistenz": return "person.fill.questionmark"
+        case "nicht_barrierefrei": return "xmark.circle"
+        default: return "questionmark.circle"
+        }
+    }
+}
+
 // MARK: - API-Client
 
 struct AufzugAPI {
@@ -187,6 +236,21 @@ struct AufzugAPI {
             URLQueryItem(name: "limit", value: String(limit)),
         ]
         return try await get(comps.url!)
+    }
+
+    /// BehiG-Rollstuhl-Zugänglichkeit eines Bahnhofs. Antwortet nil, wenn
+    /// der Bahnhof nicht im Datensatz vorkommt (v.a. Nicht-CH-Bahnhöfe).
+    func rollstuhlZugang(bahnhofName: String, didok: Int? = nil) async throws -> RollstuhlZugang? {
+        var comps = URLComponents(url: AufzugConfig.baseURL.appending(path: "stations/access"),
+                                  resolvingAgainstBaseURL: false)!
+        var items = [URLQueryItem(name: "name", value: bahnhofName)]
+        if let didok { items.append(URLQueryItem(name: "didok", value: String(didok))) }
+        comps.queryItems = items
+        let (data, resp) = try await URLSession.shared.data(from: comps.url!)
+        guard let http = resp as? HTTPURLResponse else { return nil }
+        if http.statusCode == 404 { return nil }
+        try Self.check(resp)
+        return try? decoder.decode(RollstuhlZugang.self, from: data)
     }
 
     // MARK: - Push-Abo (APNs)

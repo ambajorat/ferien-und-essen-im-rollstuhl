@@ -16,6 +16,7 @@ struct BahnhofDetailView: View {
     @State private var laedt = true
     @State private var fehler: String?
     @State private var merkliste = AufzugMerkliste.shared
+    @State private var rollstuhlZugang: RollstuhlZugang?   // BehiG-Info (CH)
 
     private var defekte: Int { aufzuege.filter(\.istDefekt).count }
     private var alleUnbekannt: Bool {
@@ -49,6 +50,24 @@ struct BahnhofDetailView: View {
                     }
                 }
                 .padding(.vertical, 4)
+            }
+
+            if let z = rollstuhlZugang {
+                Section("Barrierefreiheit (BehiG)") {
+                    HStack(alignment: .top) {
+                        Image(systemName: z.symbol)
+                            .font(.title3)
+                            .foregroundStyle(z.level == "autonom" ? .green
+                                           : z.level == "mit_assistenz" ? .orange
+                                           : .secondary)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(z.text).font(.subheadline)
+                            Text("Quelle: SBB BehiG-Bestandsaufnahme")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
 
             if hatKoordinaten {
@@ -155,6 +174,11 @@ struct BahnhofDetailView: View {
         } catch {
             fehler = "Aufzugsdaten gerade nicht erreichbar."
         }
+        // BehiG-Zugänglichkeit parallel dazu holen – hat kein eigenes Ladeindikator,
+        // weil sie nur ein netter Bonus ist. Wenn der Server 404 antwortet
+        // (Bahnhof nicht in BfR / DE-Bahnhof), bleibt die Sektion einfach leer.
+        rollstuhlZugang = try? await AufzugAPI.shared.rollstuhlZugang(
+            bahnhofName: bahnhofName, didok: stationNumber)
         laedt = false
     }
 }

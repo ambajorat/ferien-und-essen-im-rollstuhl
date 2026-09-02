@@ -37,6 +37,7 @@ fun BahnhofDetailScreen(
     var aufzuege by remember { mutableStateOf<List<AufzugApi.Aufzug>>(emptyList()) }
     var laedt by remember { mutableStateOf(true) }
     var fehler by remember { mutableStateOf<String?>(null) }
+    var rollstuhlZugang by remember { mutableStateOf<AufzugApi.RollstuhlZugang?>(null) }
 
     LaunchedEffect(bahnhofName) {
         laedt = true; fehler = null
@@ -51,6 +52,9 @@ fun BahnhofDetailScreen(
         } catch (e: Exception) {
             fehler = "Aufzugsdaten gerade nicht erreichbar."
         } finally { laedt = false }
+        // BehiG-Zugänglichkeit parallel: kein eigener Ladeindikator; bei 404
+        // oder Netzfehler bleibt die Karte einfach aus.
+        rollstuhlZugang = AufzugApi.rollstuhlZugang(bahnhofName, stationNumber)
     }
 
     val defekt = aufzuege.count { it.istDefekt }
@@ -79,6 +83,8 @@ fun BahnhofDetailScreen(
             KopfKarte(defekt = defekt, gesamt = aufzuege.size,
                 alleUnbekannt = aufzuege.isNotEmpty() && aufzuege.all { it.state == "UNKNOWN" },
                 operator = aufzuege.firstOrNull()?.operator)
+
+            rollstuhlZugang?.let { ZugangKarte(it) }
 
             if (laedt) {
                 Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
@@ -137,6 +143,31 @@ private fun KopfKarte(defekt: Int, gesamt: Int, alleUnbekannt: Boolean, operator
             Text(headline, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             if (operator != null)
                 Text(operator, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ZugangKarte(z: AufzugApi.RollstuhlZugang) {
+    val (icon, tint) = when (z.level) {
+        "autonom" -> Icons.Filled.Accessible to Color(0xFF34C759)
+        "mit_assistenz" -> Icons.Filled.HelpOutline to Color(0xFFFF9F0A)
+        "nicht_barrierefrei" -> Icons.Filled.Block to Color(0xFF9A9AA0)
+        else -> Icons.Filled.HelpOutline to Color(0xFF9A9AA0)
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp)
+        .clip(RoundedCornerShape(12.dp))
+        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+        .padding(16.dp), verticalAlignment = Alignment.Top) {
+        Icon(icon, tint = tint, contentDescription = null,
+            modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text("Barrierefreiheit (BehiG)", fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(z.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text("Quelle: SBB BehiG-Bestandsaufnahme",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

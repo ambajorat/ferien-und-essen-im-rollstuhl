@@ -69,6 +69,26 @@ object AufzugApi {
         val lon: Double,
     )
 
+    /** BehiG-Rollstuhl-Zugänglichkeit eines CH-Bahnhofs (aus SBB BfR). */
+    @Serializable
+    data class RollstuhlZugang(
+        // "autonom" | "mit_assistenz" | "nicht_barrierefrei"
+        val level: String,
+        val kanten_gesamt: Int = 0,
+        val kanten_autonom: Int = 0,
+        val kanten_assistenz: Int = 0,
+        val valid_from: String? = null,
+        val valid_to: String? = null,
+    ) {
+        val text get() = when (level) {
+            "autonom" -> if (kanten_gesamt <= 1) "Selbstständig rollstuhlzugänglich"
+                        else "$kanten_autonom von $kanten_gesamt Bahnsteig-Kanten selbstständig zugänglich"
+            "mit_assistenz" -> "Nur mit Voranmeldung – Assistenz oder Ersatztransport nötig"
+            "nicht_barrierefrei" -> "Nicht rollstuhlzugänglich"
+            else -> "Zugänglichkeit unbekannt"
+        }
+    }
+
     // ---- Endpoints ---------------------------------------------------------
 
     suspend fun bahnhoefeInDerNaehe(
@@ -83,6 +103,19 @@ object AufzugApi {
 
     suspend fun aufzuegeVonBahnhof(name: String): List<Aufzug> =
         getList("/lifts?q=${urlEnc(name)}&limit=200")
+
+    /** BehiG-Zugänglichkeit eines Bahnhofs (CH). null bei 404 oder Netzfehler. */
+    suspend fun rollstuhlZugang(name: String, didok: Int? = null): RollstuhlZugang? =
+        withContext(Dispatchers.IO) {
+            try {
+                val didokParam = didok?.let { "&didok=$it" } ?: ""
+                val text = fetchText("$BASE/stations/access?name=${urlEnc(name)}$didokParam")
+                    ?: return@withContext null
+                json.decodeFromString<RollstuhlZugang>(text)
+            } catch (e: Exception) {
+                Log.w(TAG, "rollstuhlZugang($name) failed: $e"); null
+            }
+        }
 
     // ---- HTTP-Basics -------------------------------------------------------
 

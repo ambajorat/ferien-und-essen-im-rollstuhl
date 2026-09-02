@@ -64,8 +64,12 @@ struct InfoView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                     Text("Live-Aufzugsstatus: Deutsche Bahn (FaSta, CC BY 4.0), BVG Berlin, HVV Hamburg, "
                          + "KVB Köln, MVG München, VGF Frankfurt, BOGESTRA Bochum, brokenlifts.org. "
-                         + "Wien: Aufzugsstandorte aus Stadt Wien OGD; Österreich und Schweiz: "
-                         + "aus OpenStreetMap (alle ohne Live-Status).")
+                         + "Wien: Aufzugsstandorte aus Stadt Wien OGD (ohne Live-Status). "
+                         + "Österreich (übrige): Aufzugsstandorte aus OpenStreetMap (ohne Live-Status). "
+                         + "Schweiz: Rollstuhl-Zugänglichkeit pro Bahnhof aus der offiziellen "
+                         + "BehiG-Bestandsaufnahme der SBB (autonom / mit Assistenz / nicht "
+                         + "barrierefrei); Aufzugsstandorte aus OpenStreetMap – Live-"
+                         + "Aufzugsstatus für die Schweiz aktuell nicht öffentlich verfügbar.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Bewertungen & Vorschläge") {
