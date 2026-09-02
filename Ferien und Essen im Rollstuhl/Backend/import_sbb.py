@@ -39,12 +39,11 @@ HIER = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("AUFZUG_DB", HIER / "aufzugsstatus.db"))
 STATIONS_CACHE = HIER / "sbb_stations.json"
 
-# Öffentliche Opendatasoft-API der SBB.
-SBB_AUFZUEGE = "https://data.sbb.ch/api/explore/v2.1/catalog/datasets/aufzugzustand/exports/json"
+# Öffentliche Opendatasoft-API der SBB (v2 ist der stabile, offen dokumentierte Pfad).
+SBB_AUFZUEGE = "https://data.sbb.ch/api/v2/catalog/datasets/aufzugzustand/exports/json"
 SBB_DIENSTSTELLEN = (
-    "https://data.sbb.ch/api/explore/v2.1/catalog/datasets/"
-    "dienststellen-gemas-opentransportdatach/exports/json"
-    "?select=bpuic,bezeichnung_offiziell,geopos&where=aktiv=true"
+    "https://data.sbb.ch/api/v2/catalog/datasets/"
+    "dienststellen-gemass-opentransportdataswiss/exports/json"
 )
 # Alternativ (falls Opendatasoft-Pfad mal umzieht): CKAN via opentransportdata.swiss.
 OTD_AUFZUEGE = "https://api.opentransportdata.swiss/aufzugzustand/v2/records?limit=10000"
@@ -75,19 +74,51 @@ def lade_stationen(force: bool = False) -> dict[str, dict]:
 
     LOG.info("Lade SBB-Dienststellen …")
     daten = _http_json(SBB_DIENSTSTELLEN, timeout=180)
+    # v2-Export kann {"data": …} sein oder eine reine Liste.
+    if isinstance(daten, dict) and "data" in daten:
+        daten = daten["data"]
     lookup: dict[str, dict] = {}
     for row in daten:
-        bpuic = str(row.get("bpuic") or "").strip()
-        name = (row.get("bezeichnung_offiziell") or "").strip()
-        geo = row.get("geopos") or {}
-        lat = geo.get("lat") if isinstance(geo, dict) else None
-        lon = geo.get("lon") if isinstance(geo, dict) else None
+        # 'aktiv' ist optional; nur wenn explizit False → Skip.
+        if row.get("aktiv") is False or str(row.get("aktiv") or "").lower() == "false":
+            continue
+        bpuic = str(row.get("bpuic") or row.get("didok") or "").strip()
+        name = (row.get("bezeichnung_offiziell")
+                or row.get("designationofficial")
+                or row.get("name") or "").strip()
+        lat, lon = _geo(row)
         if not bpuic or lat is None or lon is None:
             continue
-        lookup[bpuic] = {"name": name, "lat": float(lat), "lon": float(lon)}
+        lookup[bpuic] = {"name": name, "lat": lat, "lon": lon}
     STATIONS_CACHE.write_text(json.dumps(lookup, ensure_ascii=False), encoding="utf-8")
     LOG.info("SBB-Stationen im Cache: %d", len(lookup))
     return lookup
+
+def _geo(row: dict) -> tuple[float | None, float | None]:
+    """SBB-Datensätze nennen die Koordinaten mal so, mal so – hier vereinheitlicht."""
+    for key in ("geopos", "geo_point_2d", "wgs84", "geo_point_epsg4326"):
+        v = row.get(key)
+        if isinstance(v, dict):
+            for lat_k in ("lat", "latitude"):
+                for lon_k in ("lon", "lng", "longitude"):
+                    if lat_k in v and lon_k in v:
+                        try:
+                            return float(v[lat_k]), float(v[lon_k])
+                        except (TypeError, ValueError):
+                            pass
+        if isinstance(v, (list, tuple)) and len(v) == 2:
+            try:
+                return float(v[0]), float(v[1])
+            except (TypeError, ValueError):
+                pass
+    # Getrennte Felder als letzter Ausweg.
+    for lat_k, lon_k in (("y_wgs84", "x_wgs84"), ("latitude", "longitude"), ("lat", "lon")):
+        if row.get(lat_k) is not None and row.get(lon_k) is not None:
+            try:
+                return float(row[lat_k]), float(row[lon_k])
+            except (TypeError, ValueError):
+                pass
+    return None, None
 
 # ---------- Aufzugzustand → Aufzug-Rows -----------------------------------
 
