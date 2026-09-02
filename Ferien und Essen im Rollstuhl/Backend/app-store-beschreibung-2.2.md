@@ -96,7 +96,7 @@ Blog (German): ploetzlich-querschnitt.de
 
 ## Support-URL
 
-`https://barrierefrei-unterwegs.info/kontakt` (oder `mailto:` – Apple akzeptiert beides)
+`mailto:b@jorat.de` – Apple akzeptiert `mailto:` als Support-URL, ist verlässlicher als eine Landing-Unterseite und geht direkt an dich.
 
 ## Marketing-URL
 
