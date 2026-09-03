@@ -90,13 +90,13 @@ struct Aufzug: Codable, Identifiable, Hashable {
 
     /// OSM-Node-ID des Aufzugs, sofern die ID einem der bekannten OSM-Formate
     /// entspricht. Wird für den Match auf SBB-Störungen (`AufzugStoerung.osmNodeId`)
-    /// gebraucht. Bekannte Präfixe: `osm:<id>`, `osm:node/<id>`, `osm:node:<id>`.
+    /// gebraucht. Bekannte Präfixe: `osm-ch:<id>`, `osm-de:<id>`, `osm-at:<id>`,
+    /// `osm:<id>`, `osm:node/<id>`, `osm:node:<id>` – jeweils gefolgt von der
+    /// numerischen OSM-Node-ID.
     var osmNodeId: Int64? {
-        let idl = id.lowercased()
-        guard idl.hasPrefix("osm:") else { return nil }
-        let rest = String(id.dropFirst(4))
-            .replacingOccurrences(of: "node/", with: "")
-            .replacingOccurrences(of: "node:", with: "")
+        guard id.lowercased().hasPrefix("osm") else { return nil }
+        // Letztes Element nach dem letzten `:` oder `/` als Zahl interpretieren.
+        let rest = id.split(whereSeparator: { $0 == ":" || $0 == "/" }).last ?? ""
         return Int64(rest)
     }
 }

@@ -49,12 +49,11 @@ object AufzugApi {
             return (System.currentTimeMillis() - ts) > 15 * 60 * 1000
         }
         /** OSM-Node-ID des Aufzugs, sofern die ID einem der bekannten OSM-Formate
-         *  entspricht (osm:<id>, osm:node/<id>, osm:node:<id>). Wird für den
-         *  Match auf SBB-Störungen (AufzugStoerung.osm_node_id) gebraucht. */
+         *  entspricht (osm-ch:<id>, osm-de:<id>, osm:<id>, osm:node/<id>,
+         *  osm:node:<id>). Für den Match auf SBB-Störungen. */
         val osmNodeId: Long? get() {
-            if (!id.lowercase().startsWith("osm:")) return null
-            val rest = id.drop(4).replace("node/", "").replace("node:", "")
-            return rest.toLongOrNull()
+            if (!id.lowercase().startsWith("osm")) return null
+            return id.split(':', '/').lastOrNull()?.toLongOrNull()
         }
     }
 
