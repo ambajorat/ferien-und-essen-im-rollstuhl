@@ -30,3 +30,6 @@ osm-push-tool/.venv/
 
 # Backup-Artefakte der Daten-Pipeline
 **/Backend/*.backup.json
+
+# Scratch/Referenz-Import (Bahnhof/Aufzug-Feature, wird im anderen Repo gepflegt)
+aufzug-import/
