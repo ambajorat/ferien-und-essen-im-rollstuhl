@@ -1,0 +1,13 @@
+[Unit]
+Description=Poll SBB SIRI-SX Lift-Failure Feed every 5 minutes
+Requires=sbb-liftfailure-import.service
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=sbb-liftfailure-import.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target

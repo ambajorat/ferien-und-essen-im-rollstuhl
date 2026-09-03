@@ -1,0 +1,17 @@
+[Unit]
+Description=SBB SIRI-SX Lift-Failure Poller (Barrierefrei unterwegs)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ambajorat
+Group=ambajorat
+WorkingDirectory=/home/ambajorat/aufzugsstatus
+EnvironmentFile=/home/ambajorat/aufzugsstatus/otd.env
+Environment=AUFZUG_DB=/home/ambajorat/aufzugsstatus/aufzugsstatus.db
+ExecStart=/usr/bin/python3 /home/ambajorat/aufzugsstatus/import_sbb_liftfailure.py
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
