@@ -19,7 +19,9 @@ struct BahnhofDetailView: View {
     @State private var rollstuhlZugang: RollstuhlZugang?   // BehiG-Info (CH)
     @State private var stoerungen: [AufzugStoerung] = []   // SBB SIRI-SX (CH)
 
-    private var defekte: Int { aufzuege.filter(\.istDefekt).count }
+    // FaSta/brokenlifts INACTIVE + SBB-SIRI-SX-Störungen. CH-OSM-Aufzüge stehen
+    // in FaSta auf UNKNOWN, deshalb kein Doppelzähl-Risiko.
+    private var defekte: Int { aufzuege.filter(\.istDefekt).count + stoerungen.count }
     private var alleUnbekannt: Bool {
         !aufzuege.isEmpty && aufzuege.allSatisfy(\.istUnbekannt)
     }

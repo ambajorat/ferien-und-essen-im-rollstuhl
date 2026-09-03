@@ -60,7 +60,9 @@ fun BahnhofDetailScreen(
         stoerungen = AufzugApi.liftStoerungen(bahnhofName)
     }
 
-    val defekt = aufzuege.count { it.istDefekt }
+    // Kopfzähler: FaSta-INACTIVE + SBB-SIRI-SX-Störungen. CH-OSM-Aufzüge stehen
+    // in FaSta auf UNKNOWN, deshalb kein Doppelzähl-Risiko.
+    val defekt = aufzuege.count { it.istDefekt } + stoerungen.size
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(bahnhofName) },
@@ -82,26 +84,34 @@ fun BahnhofDetailScreen(
                 }
             })
     }) { pad ->
-        Column(Modifier.padding(pad).padding(horizontal = 16.dp).fillMaxSize()) {
-            KopfKarte(defekt = defekt, gesamt = aufzuege.size,
-                alleUnbekannt = aufzuege.isNotEmpty() && aufzuege.all { it.state == "UNKNOWN" },
-                operator = aufzuege.firstOrNull()?.operator)
-
-            stoerungen.forEach { StoerungKarte(it) }
-            rollstuhlZugang?.let { ZugangKarte(it) }
-
-            if (laedt) {
-                Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-                    CircularProgressIndicator()
+        // Alles in einer LazyColumn, damit der gesamte Screen scrollt.
+        // Vorher war das äussere Column fix und nur die innere LazyColumn scrollbar;
+        // bei mehreren Störungs-Karten oder BehiG + vielen Aufzügen wurde die
+        // Liste zu klein bzw. gar nicht mehr sichtbar.
+        LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp).fillMaxSize()) {
+            item {
+                KopfKarte(defekt = defekt, gesamt = aufzuege.size,
+                    alleUnbekannt = aufzuege.isNotEmpty() && aufzuege.all { it.state == "UNKNOWN" },
+                    operator = aufzuege.firstOrNull()?.operator)
+            }
+            items(stoerungen) { StoerungKarte(it) }
+            rollstuhlZugang?.let { item { ZugangKarte(it) } }
+            when {
+                laedt -> item {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
                 }
-            } else if (fehler != null) {
-                Text(fehler!!, color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(vertical = 12.dp))
-            } else {
-                Text("Aufzüge", fontSize = 13.sp, fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
-                LazyColumn(Modifier.weight(1f)) {
+                fehler != null -> item {
+                    Text(fehler!!, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(vertical = 12.dp))
+                }
+                else -> {
+                    item {
+                        Text("Aufzüge", fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                    }
                     items(aufzuege) { lift ->
                         AufzugZeile(lift, gemerkt = merkliste.istGemerkt(lift.id),
                             onMerken = {
