@@ -17,6 +17,7 @@ struct BahnhofDetailView: View {
     @State private var fehler: String?
     @State private var merkliste = AufzugMerkliste.shared
     @State private var rollstuhlZugang: RollstuhlZugang?   // BehiG-Info (CH)
+    @State private var stoerungen: [AufzugStoerung] = []   // SBB SIRI-SX (CH)
 
     private var defekte: Int { aufzuege.filter(\.istDefekt).count }
     private var alleUnbekannt: Bool {
@@ -50,6 +51,37 @@ struct BahnhofDetailView: View {
                     }
                 }
                 .padding(.vertical, 4)
+            }
+
+            if !stoerungen.isEmpty {
+                Section("Aktuelle Aufzugsstörung (SBB)") {
+                    ForEach(stoerungen) { s in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .top) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(.title3).foregroundStyle(.red)
+                                    .frame(width: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    if let f = s.facilityName {
+                                        Text(f).font(.subheadline).bold()
+                                    }
+                                    if let sum = s.summary {
+                                        Text(sum).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    if let d = s.duration {
+                                        Text(d).font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                            if let rec = s.recommendation {
+                                Text(rec).font(.caption2).foregroundStyle(.secondary)
+                                    .padding(.leading, 28).padding(.top, 2)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
             }
 
             if let z = rollstuhlZugang {
@@ -141,6 +173,11 @@ struct BahnhofDetailView: View {
         aufzuege.contains { $0.lat != nil && $0.lon != nil }
     }
 
+    /// OSM-Node-IDs aller SBB-gemeldeten defekten Aufzüge – für Karten-Färbung.
+    private var defekteOsmNodes: Set<Int64> {
+        Set(stoerungen.compactMap { $0.osmNodeId })
+    }
+
     private var karte: some View {
         let punkte = aufzuege.filter { $0.lat != nil && $0.lon != nil }
         let mitte = CLLocationCoordinate2D(
@@ -150,11 +187,14 @@ struct BahnhofDetailView: View {
             center: mitte,
             span: MKCoordinateSpan(latitudeDelta: 0.004, longitudeDelta: 0.004)))) {
             ForEach(punkte) { lift in
+                // Rot, wenn FaSta/brokenlifts INACTIVE meldet ODER wenn SBB
+                // per SIRI-SX diesen konkreten OSM-Aufzug als defekt meldet.
+                let defektPerSbb = lift.osmNodeId.map(defekteOsmNodes.contains) ?? false
                 Marker(lift.description ?? "Aufzug",
                        systemImage: "arrow.up.arrow.down",
                        coordinate: CLLocationCoordinate2D(latitude: lift.lat!,
                                                           longitude: lift.lon!))
-                .tint(lift.istDefekt ? .red : .green)
+                .tint(lift.istDefekt || defektPerSbb ? .red : .green)
             }
         }
     }
@@ -179,6 +219,8 @@ struct BahnhofDetailView: View {
         // (Bahnhof nicht in BfR / DE-Bahnhof), bleibt die Sektion einfach leer.
         rollstuhlZugang = try? await AufzugAPI.shared.rollstuhlZugang(
             bahnhofName: bahnhofName, didok: stationNumber)
+        // SBB SIRI-SX Aufzugsstörungen (CH). Leere Liste bei DE/AT oder ohne Ausfall.
+        stoerungen = (try? await AufzugAPI.shared.liftStoerungen(bahnhofName: bahnhofName)) ?? []
         laedt = false
     }
 }

@@ -87,6 +87,18 @@ struct Aufzug: Codable, Identifiable, Hashable {
         guard let last = lastSeenDate else { return nil }
         return last.formatted(.relative(presentation: .named))
     }
+
+    /// OSM-Node-ID des Aufzugs, sofern die ID einem der bekannten OSM-Formate
+    /// entspricht. Wird für den Match auf SBB-Störungen (`AufzugStoerung.osmNodeId`)
+    /// gebraucht. Bekannte Präfixe: `osm:<id>`, `osm:node/<id>`, `osm:node:<id>`.
+    var osmNodeId: Int64? {
+        let idl = id.lowercased()
+        guard idl.hasPrefix("osm:") else { return nil }
+        let rest = String(id.dropFirst(4))
+            .replacingOccurrences(of: "node/", with: "")
+            .replacingOccurrences(of: "node:", with: "")
+        return Int64(rest)
+    }
 }
 
 struct AufzugEvent: Codable, Hashable {
@@ -191,6 +203,35 @@ struct RollstuhlZugang: Codable, Hashable {
     }
 }
 
+/// Antwort von `GET /stations/liftstatus` und `GET /lifts/failures` –
+/// eine aktuell aktive Aufzugsstörung aus dem SBB-SIRI-SX-Feed.
+/// Alle Felder ausser `situationNumber` können nil sein – der Feed ist
+/// nicht immer vollständig (z. B. lieferte Fribourg keine Koordinaten).
+struct AufzugStoerung: Codable, Hashable, Identifiable {
+    let situationNumber: String
+    let stationName: String?
+    let facilityName: String?     // "Gleis 1, Zugang Bahnhofstrasse - Überführung"
+    let osmNodeId: Int64?         // OSM-Aufzug-Node → Karten-Match
+    let lat: Double?
+    let lon: Double?
+    let summary: String?          // Fahrgast-Summary (DE bevorzugt)
+    let recommendation: String?
+    let duration: String?         // "Die Einschränkung dauert bis …"
+    let since: String?
+    let validTo: String?
+
+    var id: String { situationNumber }
+
+    enum CodingKeys: String, CodingKey {
+        case summary, recommendation, duration, since, lat, lon
+        case situationNumber = "situation_number"
+        case stationName = "station_name"
+        case facilityName = "facility_name"
+        case osmNodeId = "osm_node_id"
+        case validTo = "valid_to"
+    }
+}
+
 // MARK: - API-Client
 
 struct AufzugAPI {
@@ -236,6 +277,21 @@ struct AufzugAPI {
             URLQueryItem(name: "limit", value: String(limit)),
         ]
         return try await get(comps.url!)
+    }
+
+    /// Aktive Aufzugsstörungen an einem Schweizer Bahnhof (SBB SIRI-SX).
+    /// Liefert leer für DE/AT-Bahnhöfe oder wenn nichts defekt ist.
+    func liftStoerungen(bahnhofName: String) async throws -> [AufzugStoerung] {
+        var comps = URLComponents(url: AufzugConfig.baseURL.appending(path: "stations/liftstatus"),
+                                  resolvingAgainstBaseURL: false)!
+        comps.queryItems = [URLQueryItem(name: "name", value: bahnhofName)]
+        return (try? await get(comps.url!) as [AufzugStoerung]) ?? []
+    }
+
+    /// Alle aktuellen CH-Aufzugsstörungen (für Karten-Layer-Overlay).
+    /// Kleine Response (typisch < 30). App cached 5 Minuten.
+    func alleLiftStoerungen() async throws -> [AufzugStoerung] {
+        try await get(AufzugConfig.baseURL.appending(path: "lifts/failures"))
     }
 
     /// BehiG-Rollstuhl-Zugänglichkeit eines Bahnhofs. Antwortet nil, wenn
