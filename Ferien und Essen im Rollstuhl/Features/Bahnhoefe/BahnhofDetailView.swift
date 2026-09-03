@@ -115,7 +115,8 @@ struct BahnhofDetailView: View {
 
             Section("Aufzüge") {
                 ForEach(aufzuege) { lift in
-                    AufzugZeile(lift: lift)
+                    AufzugZeile(lift: lift,
+                                sbbStoerung: stoerung(fuer: lift))
                 }
             }
 
@@ -180,6 +181,13 @@ struct BahnhofDetailView: View {
         Set(stoerungen.compactMap { $0.osmNodeId })
     }
 
+    /// Passende SBB-Störung zu einem Aufzug (Match über OSM-Node-ID).
+    /// nil für DE/AT-Aufzüge oder wenn kein Ausfall gemeldet ist.
+    private func stoerung(fuer lift: Aufzug) -> AufzugStoerung? {
+        guard let node = lift.osmNodeId else { return nil }
+        return stoerungen.first { $0.osmNodeId == node }
+    }
+
     private var karte: some View {
         let punkte = aufzuege.filter { $0.lat != nil && $0.lon != nil }
         let mitte = CLLocationCoordinate2D(
@@ -231,21 +239,28 @@ struct BahnhofDetailView: View {
 
 struct AufzugZeile: View {
     let lift: Aufzug
+    var sbbStoerung: AufzugStoerung? = nil
     @State private var merkliste = AufzugMerkliste.shared
     @State private var zeigeHistorie = false
     @State private var historie: [AufzugEvent] = []
 
+    /// Wirklicher Defekt-Zustand: FaSta INACTIVE oder SBB SIRI-SX gemeldet.
+    private var defekt: Bool { lift.istDefekt || sbbStoerung != nil }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
-                Text(lift.statusSymbol)
+                Text(defekt ? "🔴" : lift.statusSymbol)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(lift.description?.trimmingCharacters(in: .whitespaces).nilIfEmpty
+                    // SBB-Störung liefert einen präziseren Aufzug-Namen –
+                    // OSM-Fallback "Aufzug" wird dadurch aussagekräftig.
+                    Text(sbbStoerung?.facilityName
+                         ?? lift.description?.trimmingCharacters(in: .whitespaces).nilIfEmpty
                          ?? "Aufzug ohne Bezeichnung")
                         .font(.body)
                     Text(statusZeile)
                         .font(.caption)
-                        .foregroundStyle(lift.istDefekt ? .red : .secondary)
+                        .foregroundStyle(defekt ? .red : .secondary)
                 }
                 Spacer()
                 // Alert-Glocke – nur sichtbar, wenn der Aufzug gemerkt ist
@@ -310,6 +325,13 @@ struct AufzugZeile: View {
     }
 
     private var statusZeile: String {
+        // SBB-Störung hat Vorrang: konkretes „Außer Betrieb" mit Dauer,
+        // sonst wäre der Text weiter "Status unbekannt" (FaSta UNKNOWN).
+        if let s = sbbStoerung {
+            var t = "Außer Betrieb (SBB)"
+            if let dur = s.duration { t += " · \(dur)" }
+            return t
+        }
         var s = lift.statusText
         // FaSta liefert oft "not available" als Erklärung – das ist nur Rauschen,
         // der Status selbst sagt schon "Außer Betrieb". Nur echte Zusatzinfos anzeigen.

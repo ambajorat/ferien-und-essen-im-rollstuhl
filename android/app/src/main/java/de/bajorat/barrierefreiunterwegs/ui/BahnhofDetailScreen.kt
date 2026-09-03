@@ -113,7 +113,12 @@ fun BahnhofDetailScreen(
                             modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                     }
                     items(aufzuege) { lift ->
-                        AufzugZeile(lift, gemerkt = merkliste.istGemerkt(lift.id),
+                        val stoerung = lift.osmNodeId?.let { n ->
+                            stoerungen.firstOrNull { it.osm_node_id == n }
+                        }
+                        AufzugZeile(lift,
+                            sbbStoerung = stoerung,
+                            gemerkt = merkliste.istGemerkt(lift.id),
                             onMerken = {
                                 if (merkliste.istGemerkt(lift.id)) merkliste.entferne(lift.id)
                                 else merkliste.merkeAufzug(lift)
@@ -221,16 +226,31 @@ private fun ZugangKarte(z: AufzugApi.RollstuhlZugang) {
 }
 
 @Composable
-private fun AufzugZeile(lift: AufzugApi.Aufzug, gemerkt: Boolean, onMerken: () -> Unit) {
+private fun AufzugZeile(
+    lift: AufzugApi.Aufzug,
+    sbbStoerung: AufzugApi.AufzugStoerung? = null,
+    gemerkt: Boolean,
+    onMerken: () -> Unit,
+) {
+    val defekt = lift.istDefekt || sbbStoerung != null
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.Top) {
-        StatusDot(lift.state, lift.datenAlt)
+        // Rot wenn FaSta INACTIVE ODER SBB-Störung – sonst normaler State-Dot.
+        if (defekt) {
+            Box(Modifier.size(12.dp).clip(RoundedCornerShape(50))
+                .background(Color(0xFFFF6B60)))
+        } else {
+            StatusDot(lift.state, lift.datenAlt)
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(lift.description?.ifBlank { null } ?: "Aufzug ohne Bezeichnung",
+            // SBB-Facility-Name schlägt den generischen "Aufzug"-Fallback.
+            Text(sbbStoerung?.facility_name
+                    ?: lift.description?.ifBlank { null }
+                    ?: "Aufzug ohne Bezeichnung",
                 fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text(statusZeile(lift), fontSize = 12.sp,
-                color = if (lift.istDefekt) Color(0xFFFF6B60)
+            Text(statusZeile(lift, sbbStoerung), fontSize = 12.sp,
+                color = if (defekt) Color(0xFFFF6B60)
                         else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = onMerken) {
@@ -254,7 +274,14 @@ private fun StatusDot(state: String, datenAlt: Boolean) {
         contentAlignment = Alignment.Center) {}
 }
 
-private fun statusZeile(lift: AufzugApi.Aufzug): String {
+private fun statusZeile(lift: AufzugApi.Aufzug, sbb: AufzugApi.AufzugStoerung? = null): String {
+    // SBB-Störung hat Vorrang: konkretes "Außer Betrieb" mit Dauer,
+    // sonst würde CH-Aufzug (FaSta UNKNOWN) als "Status unbekannt" bleiben.
+    if (sbb != null) {
+        var t = "Außer Betrieb (SBB)"
+        sbb.duration?.let { t += " · $it" }
+        return t
+    }
     var s = lift.statusText
     if (lift.istDefekt) {
         val g = (lift.state_explanation ?: "").lowercase()
