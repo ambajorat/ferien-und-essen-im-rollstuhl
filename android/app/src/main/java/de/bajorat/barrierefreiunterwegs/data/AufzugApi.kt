@@ -48,7 +48,33 @@ object AufzugApi {
             val ts = parseIsoToEpoch(iso) ?: return true
             return (System.currentTimeMillis() - ts) > 15 * 60 * 1000
         }
+        /** OSM-Node-ID des Aufzugs, sofern die ID einem der bekannten OSM-Formate
+         *  entspricht (osm:<id>, osm:node/<id>, osm:node:<id>). Wird für den
+         *  Match auf SBB-Störungen (AufzugStoerung.osm_node_id) gebraucht. */
+        val osmNodeId: Long? get() {
+            if (!id.lowercase().startsWith("osm:")) return null
+            val rest = id.drop(4).replace("node/", "").replace("node:", "")
+            return rest.toLongOrNull()
+        }
     }
+
+    /** Aktive Aufzugsstörung an einem CH-Bahnhof (SBB SIRI-SX-unplanned).
+     *  Alle Felder außer situation_number können null sein – der Feed
+     *  liefert z. B. nicht immer Koordinaten. */
+    @Serializable
+    data class AufzugStoerung(
+        val situation_number: String,
+        val station_name: String? = null,
+        val facility_name: String? = null,      // "Gleis 1, Zugang Bahnhofstrasse"
+        val osm_node_id: Long? = null,          // OSM-Aufzug-Node → Karten-Match
+        val lat: Double? = null,
+        val lon: Double? = null,
+        val summary: String? = null,            // Fahrgast-Summary (DE bevorzugt)
+        val recommendation: String? = null,
+        val duration: String? = null,           // "Die Einschränkung dauert bis …"
+        val since: String? = null,
+        val valid_to: String? = null,
+    )
 
     @Serializable
     data class BahnhofTreffer(
@@ -103,6 +129,16 @@ object AufzugApi {
 
     suspend fun aufzuegeVonBahnhof(name: String): List<Aufzug> =
         getList("/lifts?q=${urlEnc(name)}&limit=200")
+
+    /** Aktive Aufzugsstörungen an einem CH-Bahnhof (SBB SIRI-SX).
+     *  Leere Liste bei DE/AT-Bahnhöfen oder wenn nichts defekt ist. */
+    suspend fun liftStoerungen(name: String): List<AufzugStoerung> =
+        getList("/stations/liftstatus?name=${urlEnc(name)}")
+
+    /** Alle aktuellen CH-Aufzugsstörungen (für Karten-Overlay). Kleine
+     *  Response, App kann 5 Minuten cachen (deckt sich mit Poll-Intervall). */
+    suspend fun alleLiftStoerungen(): List<AufzugStoerung> =
+        getList("/lifts/failures")
 
     /** BehiG-Zugänglichkeit eines Bahnhofs (CH). null bei 404 oder Netzfehler. */
     suspend fun rollstuhlZugang(name: String, didok: Int? = null): RollstuhlZugang? =

@@ -38,6 +38,7 @@ fun BahnhofDetailScreen(
     var laedt by remember { mutableStateOf(true) }
     var fehler by remember { mutableStateOf<String?>(null) }
     var rollstuhlZugang by remember { mutableStateOf<AufzugApi.RollstuhlZugang?>(null) }
+    var stoerungen by remember { mutableStateOf<List<AufzugApi.AufzugStoerung>>(emptyList()) }
 
     LaunchedEffect(bahnhofName) {
         laedt = true; fehler = null
@@ -55,6 +56,8 @@ fun BahnhofDetailScreen(
         // BehiG-Zugänglichkeit parallel: kein eigener Ladeindikator; bei 404
         // oder Netzfehler bleibt die Karte einfach aus.
         rollstuhlZugang = AufzugApi.rollstuhlZugang(bahnhofName, stationNumber)
+        // SBB SIRI-SX Aufzugsstörungen (CH). Leere Liste bei DE/AT oder ohne Ausfall.
+        stoerungen = AufzugApi.liftStoerungen(bahnhofName)
     }
 
     val defekt = aufzuege.count { it.istDefekt }
@@ -84,6 +87,7 @@ fun BahnhofDetailScreen(
                 alleUnbekannt = aufzuege.isNotEmpty() && aufzuege.all { it.state == "UNKNOWN" },
                 operator = aufzuege.firstOrNull()?.operator)
 
+            stoerungen.forEach { StoerungKarte(it) }
             rollstuhlZugang?.let { ZugangKarte(it) }
 
             if (laedt) {
@@ -143,6 +147,40 @@ private fun KopfKarte(defekt: Int, gesamt: Int, alleUnbekannt: Boolean, operator
             Text(headline, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             if (operator != null)
                 Text(operator, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun StoerungKarte(s: AufzugApi.AufzugStoerung) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp)
+        .clip(RoundedCornerShape(12.dp))
+        .background(Color(0x33FF453A))
+        .padding(16.dp), verticalAlignment = Alignment.Top) {
+        Icon(Icons.Filled.Warning, tint = Color(0xFFFF453A),
+            contentDescription = null, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text("Aktuelle Aufzugsstörung (SBB)", fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            s.facility_name?.let {
+                Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+            s.summary?.let {
+                Text(it, fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
+            s.duration?.let {
+                Text(it, fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp))
+            }
+            s.recommendation?.let {
+                Text(it, fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
         }
     }
 }
