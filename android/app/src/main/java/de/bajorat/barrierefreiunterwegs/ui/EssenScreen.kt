@@ -16,7 +16,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.bajorat.barrierefreiunterwegs.data.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /* Essen: Standort/Stadt/Adresse → Umkreis aus dem bundesweiten Feed; Hamburg
    zusätzlich kuratierte Liste (Dubletten raus). Sortierung nach Nähe. */
@@ -43,19 +45,21 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
     suspend fun laden(um: Pair<Double, Double>) {
         zentrum = um
         val (lat, lon) = um
-        val dLat = 0.055; val dLon = 0.085
-        val alle = feeds.restaurants().filter {
-            it.lat in (lat - dLat)..(lat + dLat) && it.lon in (lon - dLon)..(lon + dLon)
-        }
-        // Hamburg: kuratierte Einträge zuerst, ähnliche OSM-Dubletten raus (Name + <150 m)
-        val kuratiert = if (haversineM(lat, lon, 53.55, 9.99) < 30000) feeds.hamburg() else emptyList()
-        val osm = alle.filter { o ->
-            kuratiert.none { k ->
-                haversineM(k.lat, k.lon, o.lat, o.lon) < 150 &&
-                    (k.name.contains(o.name, true) || o.name.contains(k.name, true))
+        liste = withContext(Dispatchers.Default) {
+            val dLat = 0.055; val dLon = 0.085
+            val alle = feeds.restaurants().filter {
+                it.lat in (lat - dLat)..(lat + dLat) && it.lon in (lon - dLon)..(lon + dLon)
             }
+            // Hamburg: kuratierte Einträge zuerst, ähnliche OSM-Dubletten raus (Name + <150 m)
+            val kuratiert = if (haversineM(lat, lon, 53.55, 9.99) < 30000) feeds.hamburg() else emptyList()
+            val osm = alle.filter { o ->
+                kuratiert.none { k ->
+                    haversineM(k.lat, k.lon, o.lat, o.lon) < 150 &&
+                        (k.name.contains(o.name, true) || o.name.contains(k.name, true))
+                }
+            }
+            kuratiert + osm
         }
-        liste = kuratiert + osm
         geladen = true
     }
 
@@ -69,8 +73,16 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
     LaunchedEffect(Unit) {
         if (!geladen && zentrum == null) {
             sucht = true
-            standortLaden()
-            sucht = false
+            try {
+                standortLaden()
+            } catch (e: Exception) {
+                e.printStackTrace()
+                android.widget.Toast.makeText(context,
+                    "Fehler: ${e.javaClass.simpleName}: ${e.message}",
+                    android.widget.Toast.LENGTH_LONG).show()
+            } finally {
+                sucht = false
+            }
         }
     }
 
@@ -140,9 +152,9 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
             .take(if (q.isNotEmpty()) 200 else Int.MAX_VALUE)
 
         when {
-            nurGemerkte -> KontextZeile("Merkliste · ${gefiltert.size} gemerkt")
-            q.isNotEmpty() -> KontextZeile("Name „$q“ · ${gefiltert.size} Treffer", "Als Ort suchen") { alsOrtSuchen() }
-            ort.isNotEmpty() -> KontextZeile("$ort · ${if (bezug != null) "nächste" else "beste"} zuerst · ${gefiltert.size} Treffer")
+            nurGemerkte -> KontextZeile("Merkliste \u00b7 ${gefiltert.size} gemerkt")
+            q.isNotEmpty() -> KontextZeile("Name \u201e$q\u201c \u00b7 ${gefiltert.size} Treffer", "Als Ort suchen") { alsOrtSuchen() }
+            ort.isNotEmpty() -> KontextZeile("$ort \u00b7 ${if (bezug != null) "n\u00e4chste" else "beste"} zuerst \u00b7 ${gefiltert.size} Treffer")
         }
         Spacer(Modifier.height(4.dp))
 
@@ -150,17 +162,17 @@ fun EssenScreen(feeds: Feeds, standort: Pair<Double, Double>?, onStandortAnforde
             onZuruecksetzen = { schwelle = 0; maxMeter = 0 }, onClose = { zeigeFilter = false }) {
             SheetTitel("Mindestpunkte")
             PunkteAuswahl(schwelle) { schwelle = it }
-            SheetHinweis("Bewertung von 10 – „6+“ = ab 6 Punkten")
+            SheetHinweis("Bewertung von 10 \u2013 \u201e6+\u201c = ab 6 Punkten")
             if (bezug != null) {
                 SheetTitel("Umkreis")
                 SegmentAuswahl(listOf("alle" to 0, "1 km" to 1000, "2 km" to 2000, "5 km" to 5000, "10 km" to 10000), maxMeter) { maxMeter = it }
-                SheetHinweis(if (zentrum != null) "Um „$ort“" else "Um deinen Standort")
+                SheetHinweis(if (zentrum != null) "Um \u201e$ort\u201c" else "Um deinen Standort")
             }
         }
 
         if (!geladen && !nurGemerkte && q.isEmpty()) {
-            LeerHinweis("Wo möchtest du essen?",
-                "Ort, Adresse oder Restaurantname eingeben – oder tippe auf den Standort-Pfeil im Suchfeld.")
+            LeerHinweis("Wo m\u00f6chtest du essen?",
+                "Ort, Adresse oder Restaurantname eingeben \u2013 oder tippe auf den Standort-Pfeil im Suchfeld.")
         } else if (zeigeKarte) {
             (zentrum ?: bezug ?: gefiltert.firstOrNull()?.let { it.lat to it.lon })?.let { z ->
                 OsmKarte(gefiltert.map { KartenPunkt(it.lat, it.lon, it.name, it.istGruen) }, z.first, z.second)
@@ -193,19 +205,19 @@ fun RestaurantDetailSheet(r: Restaurant, merk: Merkliste, onClose: () -> Unit) {
                 ScoreBadge(r.score)
                 Column(Modifier.weight(1f)) {
                     Text(r.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(listOfNotNull(r.district, r.adresse, r.quelleLabel).joinToString(" · "),
+                    Text(listOfNotNull(r.district, r.adresse, r.quelleLabel).joinToString(" \u00b7 "),
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = { merk.umschalten(r) }) {
-                    Text(if (merk.istGemerkt(r)) "♥" else "♡", fontSize = 24.sp,
+                    Text(if (merk.istGemerkt(r)) "\u2665" else "\u2661", fontSize = 24.sp,
                         color = if (merk.istGemerkt(r)) androidx.compose.ui.graphics.Color.Red else appAkzent())
                 }
             }
-            Text("WC: ${wcText(r.wc)} · Zugang: ${zugangText(r.zugang)}")
+            Text("WC: ${wcText(r.wc)} \u00b7 Zugang: ${zugangText(r.zugang)}")
             r.notiz?.let { Text(it, fontSize = 14.sp) }
             r.oeffnungszeiten?.let { oz ->
                 r.offenJetzt?.let { offen ->
-                    Text(if (offen) "✓ Jetzt geöffnet" else "✗ Jetzt geschlossen",
+                    Text(if (offen) "\u2713 Jetzt ge\u00f6ffnet" else "\u2717 Jetzt geschlossen",
                         color = if (offen) Gruen else Orange, fontWeight = FontWeight.SemiBold)
                 }
                 Text(Oeffnungszeiten.lesbar(oz), fontSize = 14.sp)
@@ -219,8 +231,8 @@ fun RestaurantDetailSheet(r: Restaurant, merk: Merkliste, onClose: () -> Unit) {
 
 private fun umkreisText(m: Int) = if (m < 1000) "$m m" else "${m / 1000} km"
 
-private fun wcText(w: String) = when (w) { "barrierefrei" -> "barrierefrei"; "eingeschraenkt" -> "eingeschränkt"; "nein" -> "nicht erreichbar"; else -> "unbekannt" }
-private fun zugangText(z: String) = when (z) { "stufenlos" -> "stufenlos"; "eingeschraenkt" -> "eingeschränkt"; "nein" -> "nicht möglich"; else -> "unbekannt" }
+private fun wcText(w: String) = when (w) { "barrierefrei" -> "barrierefrei"; "eingeschraenkt" -> "eingeschr\u00e4nkt"; "nein" -> "nicht erreichbar"; else -> "unbekannt" }
+private fun zugangText(z: String) = when (z) { "stufenlos" -> "stufenlos"; "eingeschraenkt" -> "eingeschr\u00e4nkt"; "nein" -> "nicht m\u00f6glich"; else -> "unbekannt" }
 
 @Composable
 fun RestaurantZeile(r: Restaurant, zentrum: Pair<Double, Double>?, onClick: () -> Unit) {
@@ -237,13 +249,13 @@ fun RestaurantZeile(r: Restaurant, zentrum: Pair<Double, Double>?, onClick: () -
                         color = appAkzent(), fontSize = 14.sp)
                 }
                 r.offenJetzt?.let { offen ->
-                    Text(if (offen) "geöffnet" else "geschlossen", fontSize = 14.sp,
+                    Text(if (offen) "ge\u00f6ffnet" else "geschlossen", fontSize = 14.sp,
                         color = if (offen) Gruen else Orange)
                 }
             }
         }
         if (Merkliste.get(LocalContext.current).istGemerkt(r))
-            Text("♥", color = androidx.compose.ui.graphics.Color.Red, fontSize = 13.sp)
+            Text("\u2665", color = androidx.compose.ui.graphics.Color.Red, fontSize = 13.sp)
         Punkt(if (r.score == null) Grau else if (r.istGruen) Gruen else Rot)
     }
 }

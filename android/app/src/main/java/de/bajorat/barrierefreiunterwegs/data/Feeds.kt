@@ -32,7 +32,7 @@ object AppConfig {
 }
 
 class Feeds(private val context: Context) {
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
     @Volatile private var restaurantsAlle: List<Restaurant>? = null
     @Volatile private var hamburgKuratiert: List<Restaurant>? = null
     @Volatile private var unterkuenfteAlle: List<Unterkunft>? = null
