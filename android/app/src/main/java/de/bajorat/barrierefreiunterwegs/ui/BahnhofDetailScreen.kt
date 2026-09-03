@@ -63,6 +63,11 @@ fun BahnhofDetailScreen(
     // Kopfzähler: FaSta-INACTIVE + SBB-SIRI-SX-Störungen. CH-OSM-Aufzüge stehen
     // in FaSta auf UNKNOWN, deshalb kein Doppelzähl-Risiko.
     val defekt = aufzuege.count { it.istDefekt } + stoerungen.size
+    // Alle Aufzüge sind CH-OSM ohne SBB-Störung – SBB deckt sie ab.
+    val alleSbbAbgedeckt = aufzuege.isNotEmpty()
+            && aufzuege.all { it.istOsmSchweiz }
+            && stoerungen.isEmpty()
+            && defekt == 0
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(bahnhofName) },
@@ -92,6 +97,7 @@ fun BahnhofDetailScreen(
             item {
                 KopfKarte(defekt = defekt, gesamt = aufzuege.size,
                     alleUnbekannt = aufzuege.isNotEmpty() && aufzuege.all { it.state == "UNKNOWN" },
+                    alleSbbAbgedeckt = alleSbbAbgedeckt,
                     operator = aufzuege.firstOrNull()?.operator)
             }
             items(stoerungen) { StoerungKarte(it) }
@@ -131,29 +137,34 @@ fun BahnhofDetailScreen(
 }
 
 @Composable
-private fun KopfKarte(defekt: Int, gesamt: Int, alleUnbekannt: Boolean, operator: String?) {
+private fun KopfKarte(defekt: Int, gesamt: Int, alleUnbekannt: Boolean,
+                      alleSbbAbgedeckt: Boolean, operator: String?) {
     val ok = defekt == 0
     val headline = when {
         gesamt == 0 -> "Keine Aufzugsdaten"
+        !ok && gesamt == 1 -> "$defekt von $gesamt Aufzug defekt"
+        !ok -> "$defekt von $gesamt Aufzügen defekt"
+        alleSbbAbgedeckt && gesamt == 1 -> "Aufzug – keine Störung gemeldet (SBB)"
+        alleSbbAbgedeckt -> "Alle Aufzüge – keine Störung gemeldet (SBB)"
         alleUnbekannt -> "$gesamt Aufzugsstandorte · kein Live-Status"
-        ok && gesamt == 1 -> "Aufzug in Betrieb"
-        ok -> "Alle Aufzüge in Betrieb"
-        gesamt == 1 -> "$defekt von $gesamt Aufzug defekt"
-        else -> "$defekt von $gesamt Aufzügen defekt"
+        gesamt == 1 -> "Aufzug in Betrieb"
+        else -> "Alle Aufzüge in Betrieb"
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)
         .clip(RoundedCornerShape(12.dp))
         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
         .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         val icon = when {
+            !ok -> Icons.Filled.Warning
+            alleSbbAbgedeckt -> Icons.Filled.CheckCircle
             alleUnbekannt -> Icons.Filled.HelpOutline
-            ok -> Icons.Filled.CheckCircle
-            else -> Icons.Filled.Warning
+            else -> Icons.Filled.CheckCircle
         }
         val tint = when {
+            !ok -> Color(0xFFFF453A)
+            alleSbbAbgedeckt -> Color(0xFF34C759)
             alleUnbekannt -> Color(0xFF9A9AA0)
-            ok -> Color(0xFF34C759)
-            else -> Color(0xFFFF453A)
+            else -> Color(0xFF34C759)
         }
         Icon(icon, tint = tint,
             contentDescription = null, modifier = Modifier.size(28.dp))
@@ -233,14 +244,17 @@ private fun AufzugZeile(
     onMerken: () -> Unit,
 ) {
     val defekt = lift.istDefekt || sbbStoerung != null
+    // CH-Aufzug ohne SBB-Störung: SBB würde defekt melden – grün mit
+    // Quellen-Hinweis, statt "unbekannt".
+    val sbbOhneStoerung = lift.istOsmSchweiz && sbbStoerung == null
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.Top) {
-        // Rot wenn FaSta INACTIVE ODER SBB-Störung – sonst normaler State-Dot.
-        if (defekt) {
-            Box(Modifier.size(12.dp).clip(RoundedCornerShape(50))
+        when {
+            defekt -> Box(Modifier.size(12.dp).clip(RoundedCornerShape(50))
                 .background(Color(0xFFFF6B60)))
-        } else {
-            StatusDot(lift.state, lift.datenAlt)
+            sbbOhneStoerung -> Box(Modifier.size(12.dp).clip(RoundedCornerShape(50))
+                .background(Color(0xFF34C759)))
+            else -> StatusDot(lift.state, lift.datenAlt)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -250,8 +264,11 @@ private fun AufzugZeile(
                     ?: "Aufzug ohne Bezeichnung",
                 fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(statusZeile(lift, sbbStoerung), fontSize = 12.sp,
-                color = if (defekt) Color(0xFFFF6B60)
-                        else MaterialTheme.colorScheme.onSurfaceVariant)
+                color = when {
+                    defekt -> Color(0xFFFF6B60)
+                    sbbOhneStoerung -> Color(0xFF34C759)
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                })
         }
         IconButton(onClick = onMerken) {
             Icon(if (gemerkt) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -282,6 +299,7 @@ private fun statusZeile(lift: AufzugApi.Aufzug, sbb: AufzugApi.AufzugStoerung? =
         sbb.duration?.let { t += " · $it" }
         return t
     }
+    if (lift.istOsmSchweiz) return "Keine Störung gemeldet (SBB)"
     var s = lift.statusText
     if (lift.istDefekt) {
         val g = (lift.state_explanation ?: "").lowercase()

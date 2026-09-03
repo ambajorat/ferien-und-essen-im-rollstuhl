@@ -48,6 +48,11 @@ object AufzugApi {
             val ts = parseIsoToEpoch(iso) ?: return true
             return (System.currentTimeMillis() - ts) > 15 * 60 * 1000
         }
+        /** CH-OSM-Aufzug – hat keinen positiven Live-Status, wird aber vom
+         *  SBB-SIRI-SX-Feed abgedeckt. Fehlt eine Störung, ist das
+         *  aussagekräftiger als "unbekannt". */
+        val istOsmSchweiz get() = source == "osm-ch"
+
         /** OSM-Node-ID des Aufzugs, sofern die ID einem der bekannten OSM-Formate
          *  entspricht (osm-ch:<id>, osm-de:<id>, osm:<id>, osm:node/<id>,
          *  osm:node:<id>). Für den Match auf SBB-Störungen. */

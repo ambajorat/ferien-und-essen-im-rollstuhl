@@ -25,6 +25,14 @@ struct BahnhofDetailView: View {
     private var alleUnbekannt: Bool {
         !aufzuege.isEmpty && aufzuege.allSatisfy(\.istUnbekannt)
     }
+    /// Alle Aufzüge sind CH-OSM und der SBB-Feed meldet keine Störung –
+    /// wir wissen es dann so verlässlich, wie SBB es weiss.
+    private var alleSbbAbgedeckt: Bool {
+        !aufzuege.isEmpty
+            && aufzuege.allSatisfy(\.istOsmSchweiz)
+            && stoerungen.isEmpty
+            && defekte == 0
+    }
     private var bahnhofMerkId: String {
         stationNumber.map { "station:\($0)" } ?? "name:\(bahnhofName)"
     }
@@ -33,19 +41,24 @@ struct BahnhofDetailView: View {
         List {
             Section {
                 HStack {
-                    Image(systemName: alleUnbekannt ? "questionmark.circle.fill"
-                                    : defekte == 0  ? "checkmark.circle.fill"
-                                                    : "exclamationmark.triangle.fill")
+                    Image(systemName: defekte > 0     ? "exclamationmark.triangle.fill"
+                                    : alleSbbAbgedeckt ? "checkmark.circle.fill"
+                                    : alleUnbekannt    ? "questionmark.circle.fill"
+                                                       : "checkmark.circle.fill")
                         .font(.title2)
-                        .foregroundStyle(alleUnbekannt ? .gray
-                                       : defekte == 0  ? .green
-                                                       : .red)
+                        .foregroundStyle(defekte > 0     ? .red
+                                       : alleSbbAbgedeckt ? .green
+                                       : alleUnbekannt    ? .gray
+                                                          : .green)
                     VStack(alignment: .leading) {
-                        Text(alleUnbekannt
-                             ? "\(aufzuege.count) Aufzugsstandorte · kein Live-Status"
-                             : defekte == 0
-                                ? (aufzuege.count == 1 ? "Aufzug in Betrieb" : "Alle Aufzüge in Betrieb")
-                                : "\(defekte) von \(aufzuege.count) \(aufzuege.count == 1 ? "Aufzug" : "Aufzügen") defekt")
+                        Text(defekte > 0
+                             ? "\(defekte) von \(aufzuege.count) \(aufzuege.count == 1 ? "Aufzug" : "Aufzügen") defekt"
+                             : alleSbbAbgedeckt
+                                ? (aufzuege.count == 1 ? "Aufzug – keine Störung gemeldet (SBB)"
+                                                       : "Alle Aufzüge – keine Störung gemeldet (SBB)")
+                                : alleUnbekannt
+                                    ? "\(aufzuege.count) Aufzugsstandorte · kein Live-Status"
+                                    : (aufzuege.count == 1 ? "Aufzug in Betrieb" : "Alle Aufzüge in Betrieb"))
                             .font(.headline)
                         if let op = aufzuege.first?.operatorName {
                             Text(op).font(.caption).foregroundStyle(.secondary)
@@ -197,14 +210,22 @@ struct BahnhofDetailView: View {
             center: mitte,
             span: MKCoordinateSpan(latitudeDelta: 0.004, longitudeDelta: 0.004)))) {
             ForEach(punkte) { lift in
-                // Rot, wenn FaSta/brokenlifts INACTIVE meldet ODER wenn SBB
-                // per SIRI-SX diesen konkreten OSM-Aufzug als defekt meldet.
+                // Rot: FaSta INACTIVE oder SBB SIRI-SX gemeldet.
+                // Grün: FaSta ACTIVE mit frischen Daten, oder CH-OSM-Aufzug
+                //       ohne SBB-Störung (SBB würde eine melden).
+                // Grau: alles andere (UNKNOWN ohne Feed-Abdeckung, z. B. AT).
                 let defektPerSbb = lift.osmNodeId.map(defekteOsmNodes.contains) ?? false
+                let defekt = lift.istDefekt || defektPerSbb
+                let sbbOhne = lift.istOsmSchweiz && !defektPerSbb
+                let fastaOK = lift.state == "ACTIVE" && !lift.datenAlt
+                let farbe: Color = defekt ? .red
+                                          : (sbbOhne || fastaOK) ? .green
+                                                                 : .gray
                 Marker(lift.description ?? "Aufzug",
                        systemImage: "arrow.up.arrow.down",
                        coordinate: CLLocationCoordinate2D(latitude: lift.lat!,
                                                           longitude: lift.lon!))
-                .tint(lift.istDefekt || defektPerSbb ? .red : .green)
+                .tint(farbe)
             }
         }
     }
@@ -247,10 +268,17 @@ struct AufzugZeile: View {
     /// Wirklicher Defekt-Zustand: FaSta INACTIVE oder SBB SIRI-SX gemeldet.
     private var defekt: Bool { lift.istDefekt || sbbStoerung != nil }
 
+    /// CH-Aufzug ohne aktive SBB-Störung → wir haben zwar keinen positiven
+    /// Live-Ping, aber der Verkehrsverbund würde defekt gemeldet haben.
+    /// Anzeige daher grün mit klarem Quellen-Hinweis, nicht "unbekannt".
+    private var sbbOhneStoerung: Bool {
+        lift.istOsmSchweiz && sbbStoerung == nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
-                Text(defekt ? "🔴" : lift.statusSymbol)
+                Text(defekt ? "🔴" : sbbOhneStoerung ? "🟢" : lift.statusSymbol)
                 VStack(alignment: .leading, spacing: 2) {
                     // SBB-Störung liefert einen präziseren Aufzug-Namen –
                     // OSM-Fallback "Aufzug" wird dadurch aussagekräftig.
@@ -331,6 +359,9 @@ struct AufzugZeile: View {
             var t = "Außer Betrieb (SBB)"
             if let dur = s.duration { t += " · \(dur)" }
             return t
+        }
+        if sbbOhneStoerung {
+            return "Keine Störung gemeldet (SBB)"
         }
         var s = lift.statusText
         // FaSta liefert oft "not available" als Erklärung – das ist nur Rauschen,

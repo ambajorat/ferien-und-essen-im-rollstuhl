@@ -88,6 +88,11 @@ struct Aufzug: Codable, Identifiable, Hashable {
         return last.formatted(.relative(presentation: .named))
     }
 
+    /// CH-OSM-Aufzug: hat keinen positiven Live-Status (state bleibt UNKNOWN),
+    /// wird aber vom SBB-SIRI-SX-Feed abgedeckt – Abwesenheit einer Störung
+    /// ist deshalb aussagekräftiger als "unbekannt".
+    var istOsmSchweiz: Bool { source == "osm-ch" }
+
     /// OSM-Node-ID des Aufzugs, sofern die ID einem der bekannten OSM-Formate
     /// entspricht. Wird für den Match auf SBB-Störungen (`AufzugStoerung.osmNodeId`)
     /// gebraucht. Bekannte Präfixe: `osm-ch:<id>`, `osm-de:<id>`, `osm-at:<id>`,
