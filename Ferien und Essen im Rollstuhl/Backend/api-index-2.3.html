@@ -1,0 +1,722 @@
+<title>Aufzugsstatus API</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;450;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --ground: #FAFAF7;
+    --surface: #FFFFFF;
+    --surface-2: #F3F2ED;
+    --ink: #12181A;
+    --ink-soft: #2A3236;
+    --muted: #5C6570;
+    --border: #E3E4DE;
+    --border-strong: #C9CBC2;
+    --accent: #0F6B47;
+    --accent-strong: #0A5236;
+    --accent-soft: #E4EEE8;
+    --warning: #B4351E;
+    --warning-soft: #F5E3DE;
+    --amber: #B77B0C;
+    --amber-soft: #F4EAD1;
+    --code-bg: #F5F4EF;
+    --code-ink: #1B2226;
+    --shadow: 0 1px 0 rgba(15,20,25,.04), 0 1px 2px rgba(15,20,25,.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #0E1214;
+      --surface: #151A1C;
+      --surface-2: #1B2124;
+      --ink: #E4E7E4;
+      --ink-soft: #C4CAC8;
+      --muted: #8A9099;
+      --border: #262C2E;
+      --border-strong: #384042;
+      --accent: #40C287;
+      --accent-strong: #6BD8A2;
+      --accent-soft: #142520;
+      --warning: #E67055;
+      --warning-soft: #2A1712;
+      --amber: #E0A945;
+      --amber-soft: #2A2110;
+      --code-bg: #12181A;
+      --code-ink: #DDE3E1;
+      --shadow: 0 1px 0 rgba(0,0,0,.4), 0 1px 2px rgba(0,0,0,.3);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #0E1214;
+    --surface: #151A1C;
+    --surface-2: #1B2124;
+    --ink: #E4E7E4;
+    --ink-soft: #C4CAC8;
+    --muted: #8A9099;
+    --border: #262C2E;
+    --border-strong: #384042;
+    --accent: #40C287;
+    --accent-strong: #6BD8A2;
+    --accent-soft: #142520;
+    --warning: #E67055;
+    --warning-soft: #2A1712;
+    --amber: #E0A945;
+    --amber-soft: #2A2110;
+    --code-bg: #12181A;
+    --code-ink: #DDE3E1;
+    --shadow: 0 1px 0 rgba(0,0,0,.4), 0 1px 2px rgba(0,0,0,.3);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'ss01';
+  }
+
+  a { color: var(--accent-strong); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+  a:hover { border-bottom-color: var(--accent); }
+
+  code, pre, kbd { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 24px; }
+
+  /* -------- Topbar -------- */
+  .topbar {
+    border-bottom: 1px solid var(--border);
+    padding: 14px 0;
+    background: var(--ground);
+    position: sticky; top: 0; z-index: 5;
+    backdrop-filter: saturate(1.1);
+  }
+  .topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand {
+    font-family: 'Archivo', system-ui, sans-serif;
+    font-weight: 600; font-size: 15px; letter-spacing: -0.005em;
+    color: var(--ink); border: 0; display: inline-flex; align-items: center; gap: 8px;
+  }
+  .brand .mark {
+    width: 22px; height: 22px; border-radius: 5px;
+    background: var(--accent); color: #fff;
+    display: inline-grid; place-items: center;
+    font-size: 12px; font-weight: 700; font-family: 'Archivo', sans-serif;
+  }
+  .top-links { display: flex; gap: 22px; font-size: 14px; }
+  .top-links a { color: var(--muted); border-bottom: 0; }
+  .top-links a:hover { color: var(--ink); }
+
+  /* -------- Hero -------- */
+  .hero { padding: 72px 0 56px; border-bottom: 1px solid var(--border); }
+  .eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 20px;
+  }
+  h1 {
+    font-family: 'Archivo', system-ui, sans-serif;
+    font-weight: 700; font-size: clamp(42px, 6vw, 64px);
+    line-height: 1.02; letter-spacing: -0.025em;
+    text-wrap: balance; margin: 0 0 20px;
+  }
+  .lead {
+    font-size: 19px; line-height: 1.5; color: var(--ink-soft);
+    max-width: 60ch; margin: 0 0 32px;
+  }
+  .status-row {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; color: var(--muted); margin-bottom: 32px;
+  }
+  .pulse {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+    animation: pulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+    50% { box-shadow: 0 0 0 6px transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+  /* -------- Code block -------- */
+  .code {
+    background: var(--code-bg); color: var(--code-ink);
+    border: 1px solid var(--border); border-radius: 8px;
+    position: relative; overflow: hidden;
+  }
+  .code-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace; font-size: 12px;
+    color: var(--muted); letter-spacing: 0.02em;
+  }
+  .code pre {
+    margin: 0; padding: 16px 18px; overflow-x: auto;
+    font-size: 13.5px; line-height: 1.55;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .code .copy {
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font: inherit; font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 12px; padding: 4px 10px; border-radius: 5px;
+    cursor: pointer; transition: color .15s, border-color .15s;
+  }
+  .code .copy:hover { color: var(--ink); border-color: var(--border-strong); }
+  .code .copy.done { color: var(--accent); border-color: var(--accent-soft); }
+  .k-str { color: #2d7f4d; }
+  .k-num { color: #b77b0c; }
+  .k-key { color: #204a86; }
+  .k-punct { color: var(--muted); }
+  .k-flag { color: #b77b0c; }
+  :root:not([data-theme="light"]) { }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --_kstr: #7BD9A0; --_knum: #E0A945; --_kkey: #7AA9DE; --_kflag: #E0A945;
+    }
+  }
+  :root[data-theme="dark"] { --_kstr: #7BD9A0; --_knum: #E0A945; --_kkey: #7AA9DE; --_kflag: #E0A945; }
+  :root { --_kstr: #2d7f4d; --_knum: #b77b0c; --_kkey: #204a86; --_kflag: #b77b0c; }
+  .k-str { color: var(--_kstr); }
+  .k-num { color: var(--_knum); }
+  .k-key { color: var(--_kkey); }
+  .k-flag { color: var(--_kflag); }
+
+  /* -------- Sections -------- */
+  section { padding: 64px 0; border-bottom: 1px solid var(--border); }
+  section:last-of-type { border-bottom: 0; }
+  h2 {
+    font-family: 'Archivo', sans-serif; font-weight: 600;
+    font-size: 28px; letter-spacing: -0.015em; line-height: 1.15;
+    margin: 0 0 8px; text-wrap: balance;
+  }
+  .section-eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 10px;
+  }
+  .section-lead { color: var(--muted); font-size: 15.5px; margin: 0 0 32px; max-width: 62ch; }
+
+  /* -------- Sources chips -------- */
+  .sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+  .src {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 12px 14px;
+    display: flex; align-items: baseline; gap: 8px;
+  }
+  .src-code {
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+    color: var(--muted); letter-spacing: 0.03em; text-transform: uppercase;
+  }
+  .src-name { font-size: 14px; font-weight: 500; color: var(--ink); }
+
+  /* -------- Endpoints -------- */
+  .endpoint {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 28px; margin-bottom: 24px;
+    box-shadow: var(--shadow);
+  }
+  .endpoint-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .method {
+    font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 11px;
+    padding: 4px 8px; border-radius: 4px; letter-spacing: 0.06em;
+    background: var(--accent-soft); color: var(--accent-strong);
+  }
+  .path {
+    font-family: 'IBM Plex Mono', monospace; font-size: 16px;
+    color: var(--ink); font-weight: 500;
+  }
+  .endpoint-desc { color: var(--ink-soft); margin: 4px 0 24px; max-width: 60ch; }
+
+  .params-title, .example-title {
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+    margin: 24px 0 12px;
+  }
+  .params { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .params th, .params td {
+    text-align: left; padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .params th {
+    font-weight: 500; color: var(--muted); font-size: 12px;
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .params td:first-child { font-family: 'IBM Plex Mono', monospace; color: var(--ink); }
+  .params .req { color: var(--warning); font-weight: 500; font-size: 12px; }
+  .params .opt { color: var(--muted); font-size: 12px; }
+  .params .type { color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+
+  .example-grid { display: grid; gap: 12px; }
+
+  /* -------- Freshness -------- */
+  .fresh-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    margin: 24px 0;
+  }
+  .fresh-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 18px;
+  }
+  .fresh-card .age {
+    font-family: 'IBM Plex Mono', monospace; font-size: 12px;
+    color: var(--muted); letter-spacing: 0.04em;
+    text-transform: uppercase; margin-bottom: 10px;
+  }
+  .fresh-card .state {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-weight: 500; font-size: 15px; margin-bottom: 6px;
+  }
+  .fresh-card .desc { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+  .fresh-card .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .fresh-card.ok { border-top: 3px solid var(--accent); }
+  .fresh-card.ok .dot { background: var(--accent); }
+  .fresh-card.stale { border-top: 3px solid var(--amber); }
+  .fresh-card.stale .dot { background: var(--amber); }
+  .fresh-card.dark { border-top: 3px solid var(--muted); }
+  .fresh-card.dark .dot { background: var(--muted); }
+  @media (max-width: 640px) { .fresh-grid { grid-template-columns: 1fr; } }
+
+  /* -------- Fair use -------- */
+  .rules { padding: 0; margin: 0; list-style: none; display: grid; gap: 12px; }
+  .rules li {
+    padding-left: 24px; position: relative;
+    font-size: 15px; color: var(--ink-soft); line-height: 1.55;
+  }
+  .rules li::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); position: absolute; left: 4px; top: 10px;
+  }
+
+  /* -------- MCP section -------- */
+  .mcp-card {
+    background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
+    border-radius: 10px; padding: 24px 28px; margin-top: 8px;
+  }
+  .mcp-card h3 {
+    font-family: 'Archivo', sans-serif; margin: 0 0 6px;
+    font-size: 18px; font-weight: 600; letter-spacing: -0.01em;
+  }
+  .mcp-card p { margin: 0 0 12px; color: var(--ink-soft); font-size: 14.5px; }
+  .mcp-card code {
+    background: var(--code-bg); border: 1px solid var(--border);
+    padding: 2px 6px; border-radius: 4px; font-size: 12.5px;
+  }
+
+  /* -------- Footer -------- */
+  footer {
+    padding: 40px 0 64px;
+    border-top: 1px solid var(--border);
+    font-size: 13px; color: var(--muted);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+  }
+  footer a { color: var(--muted); border-bottom-color: var(--border); }
+  footer a:hover { color: var(--ink); border-bottom-color: var(--border-strong); }
+
+  /* Focus */
+  a:focus-visible, button:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 3px;
+    border-radius: 3px;
+  }
+</style>
+
+<div class="topbar">
+  <div class="wrap">
+    <a href="#" class="brand"><span class="mark">↑</span> Aufzugsstatus API</a>
+    <nav class="top-links" aria-label="Sections">
+      <a href="#endpoints">Endpoints</a>
+      <a href="#freshness">Datenfrische</a>
+      <a href="#fair-use">Fair Use</a>
+      <a href="/docs">Swagger</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">API v1 · betrieben von plötzlich&#8202;querschnitt</div>
+    <h1>Live-Aufzugsstörungen an deutschen Bahnhöfen.</h1>
+    <p class="lead">Ein aggregierter, frei nutzbarer JSON-Feed aus den Störungsmelde-Systemen von Deutscher Bahn, HVV, BVG, KVB, MVG, VGF und weiteren. Kein API-Key, kein Login, kein Tracking.</p>
+
+    <div class="status-row">
+      <span class="pulse" aria-hidden="true"></span>
+      <span>Alle Quellen werden alle 5 Minuten neu abgefragt</span>
+    </div>
+
+    <div class="code" data-copy>
+      <div class="code-head">
+        <span>curl · in deiner Nähe</span>
+        <button class="copy" type="button">Kopieren</button>
+      </div>
+<pre>curl "https://aufzuege.barrierefrei-unterwegs.info/stations/near\
+?lat=<span class="k-num">53.55</span>&amp;lon=<span class="k-num">9.99</span>&amp;radius_km=<span class="k-num">5</span>"</pre>
+    </div>
+  </div>
+</header>
+
+<section id="sources">
+  <div class="wrap">
+    <div class="section-eyebrow">01 — Woher die Daten kommen</div>
+    <h2>Datenquellen</h2>
+    <p class="section-lead">Neun offizielle und community-basierte Live-Feeds werden serverseitig zusammengeführt, dedupliziert und normalisiert. Bei überlappenden Meldungen (z.&nbsp;B. HVV und brokenlifts für dieselben Hamburger Aufzüge) gewinnt die primäre Quelle.</p>
+    <div class="sources">
+      <div class="src"><span class="src-code">DB</span><span class="src-name">FaSta</span></div>
+      <div class="src"><span class="src-code">BVG</span><span class="src-name">Berlin</span></div>
+      <div class="src"><span class="src-code">HVV</span><span class="src-name">Hamburg</span></div>
+      <div class="src"><span class="src-code">KVB</span><span class="src-name">Köln</span></div>
+      <div class="src"><span class="src-code">MVG</span><span class="src-name">München</span></div>
+      <div class="src"><span class="src-code">VGF</span><span class="src-name">Frankfurt</span></div>
+      <div class="src"><span class="src-code">BOG</span><span class="src-name">Bochum</span></div>
+      <div class="src"><span class="src-code">CC</span><span class="src-name">brokenlifts.org</span></div>
+    </div>
+    <p class="section-lead" style="margin-top:1.5rem">Für die Schweiz kommt seit Version 2.3 ein <strong>Live-Aufzugsstatus</strong> dazu: SBB veröffentlicht Aufzugsstörungen im SIRI-SX-„unplanned"-Feed auf <code>opentransportdata.swiss</code>, dort filtert der Server auf <code>AlertCause = liftFailure</code>. Jede Störung enthält die konkrete OSM-Node-ID des betroffenen Aufzugs, Standort, mehrsprachigen Fahrgast-Text und die geplante Dauer. Zusätzlich weiterhin: statische Rollstuhl-Zugänglichkeit pro Bahnhof (autonom&nbsp;/ mit Assistenz&nbsp;/ nicht barrierefrei) aus der BehiG-Bestandsaufnahme der SBB (Dataset <code>bfr-rollstuhl</code>, täglich aktualisiert). Aufzugsstandorte kommen aus OpenStreetMap.</p>
+    <div class="sources">
+      <div class="src"><span class="src-code">SBB</span><span class="src-name">SIRI-SX Live (CH)</span></div>
+      <div class="src"><span class="src-code">SBB</span><span class="src-name">BehiG (CH)</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="endpoints">
+  <div class="wrap">
+    <div class="section-eyebrow">02 — Endpoints</div>
+    <h2>Sechs Wege in die Daten</h2>
+    <p class="section-lead">Alle Antworten sind JSON, alle Requests sind <code>GET</code>. Base-URL: <code>https://aufzuege.barrierefrei-unterwegs.info</code>.</p>
+
+    <!-- /stations/near -->
+    <article class="endpoint">
+      <div class="endpoint-head">
+        <span class="method">GET</span>
+        <code class="path">/stations/near</code>
+      </div>
+      <p class="endpoint-desc">Bahnhöfe im Umkreis eines Punktes, sortiert nach Entfernung. Der Rückgabewert ist bereits pro Bahnhof aggregiert (Anzahl aller Aufzüge, davon defekt).</p>
+
+      <div class="params-title">Query-Parameter</div>
+      <table class="params">
+        <thead>
+          <tr><th>Name</th><th>Typ</th><th></th><th>Beschreibung</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>lat</td><td class="type">float</td><td><span class="req">Pflicht</span></td><td>Breitengrad (WGS84)</td></tr>
+          <tr><td>lon</td><td class="type">float</td><td><span class="req">Pflicht</span></td><td>Längengrad (WGS84)</td></tr>
+          <tr><td>radius_km</td><td class="type">float</td><td><span class="opt">optional</span></td><td>Suchradius in Kilometern. Standard 25, Maximum 100.</td></tr>
+          <tr><td>limit</td><td class="type">int</td><td><span class="opt">optional</span></td><td>Maximale Trefferzahl. Standard 20, Maximum 200.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="example-title">Beispiel</div>
+      <div class="example-grid">
+        <div class="code">
+          <div class="code-head"><span>Request</span></div>
+<pre>GET /stations/near?lat=<span class="k-num">53.55</span>&amp;lon=<span class="k-num">9.99</span>&amp;radius_km=<span class="k-num">25</span>&amp;limit=<span class="k-num">5</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span>Response · 200 OK</span></div>
+<pre>[
+  {
+    <span class="k-key">"name"</span>: <span class="k-str">"Hamburg Hbf"</span>,
+    <span class="k-key">"station_number"</span>: <span class="k-num">1734</span>,
+    <span class="k-key">"lifts"</span>: <span class="k-num">12</span>,
+    <span class="k-key">"defekt"</span>: <span class="k-num">2</span>,
+    <span class="k-key">"distance_km"</span>: <span class="k-num">0.4</span>,
+    <span class="k-key">"lat"</span>: <span class="k-num">53.552</span>,
+    <span class="k-key">"lon"</span>: <span class="k-num">10.006</span>
+  }
+]</pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- /stations/search -->
+    <article class="endpoint">
+      <div class="endpoint-head">
+        <span class="method">GET</span>
+        <code class="path">/stations/search</code>
+      </div>
+      <p class="endpoint-desc">Bundesweite Bahnhofssuche per Namensteil. Für Autocomplete gedacht — Antwort kommt in unter 100&nbsp;ms.</p>
+
+      <div class="params-title">Query-Parameter</div>
+      <table class="params">
+        <tbody>
+          <tr><td>q</td><td class="type">string</td><td><span class="req">Pflicht</span></td><td>Mindestens zwei Zeichen. Substring-Suche, case-insensitive.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="example-title">Beispiel</div>
+      <div class="example-grid">
+        <div class="code">
+          <div class="code-head"><span>Request</span></div>
+<pre>GET /stations/search?q=<span class="k-str">pinneberg</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span>Response · 200 OK</span></div>
+<pre>[
+  {
+    <span class="k-key">"name"</span>: <span class="k-str">"Pinneberg"</span>,
+    <span class="k-key">"station_number"</span>: <span class="k-num">4859</span>,
+    <span class="k-key">"lifts"</span>: <span class="k-num">3</span>,
+    <span class="k-key">"defekt"</span>: <span class="k-num">1</span>
+  }
+]</pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- /lifts -->
+    <article class="endpoint">
+      <div class="endpoint-head">
+        <span class="method">GET</span>
+        <code class="path">/lifts</code>
+      </div>
+      <p class="endpoint-desc">Detaildaten aller Aufzüge zu einem Bahnhof — inkl. Bezeichnung, letztem Status, Klartext-Störungsgrund und dem <code>last_seen</code>-Zeitstempel für die Datenfrische.</p>
+
+      <div class="params-title">Query-Parameter</div>
+      <table class="params">
+        <tbody>
+          <tr><td>q</td><td class="type">string</td><td><span class="req">Pflicht</span></td><td>Bahnhofsname (exakt oder Substring).</td></tr>
+          <tr><td>limit</td><td class="type">int</td><td><span class="opt">optional</span></td><td>Standard 50, Maximum 200.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="example-title">Beispiel</div>
+      <div class="example-grid">
+        <div class="code">
+          <div class="code-head"><span>Request</span></div>
+<pre>GET /lifts?q=<span class="k-str">Pinneberg</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span>Response · 200 OK (Auszug)</span></div>
+<pre>[
+  {
+    <span class="k-key">"id"</span>: <span class="k-str">"fasta:12345"</span>,
+    <span class="k-key">"source"</span>: <span class="k-str">"fasta"</span>,
+    <span class="k-key">"type"</span>: <span class="k-str">"ELEVATOR"</span>,
+    <span class="k-key">"station_number"</span>: <span class="k-num">4859</span>,
+    <span class="k-key">"station_name"</span>: <span class="k-str">"Pinneberg"</span>,
+    <span class="k-key">"description"</span>: <span class="k-str">"Aufzug zu Bahnsteig 2/3"</span>,
+    <span class="k-key">"operator"</span>: <span class="k-str">"DB Station&amp;Service"</span>,
+    <span class="k-key">"state"</span>: <span class="k-str">"INACTIVE"</span>,
+    <span class="k-key">"state_explanation"</span>: <span class="k-str">"technische Störung"</span>,
+    <span class="k-key">"state_since"</span>: <span class="k-str">"2026-08-30T09:12:00+02:00"</span>,
+    <span class="k-key">"last_seen"</span>: <span class="k-str">"2026-08-30T14:35:00+02:00"</span>,
+    <span class="k-key">"lat"</span>: <span class="k-num">53.6621</span>,
+    <span class="k-key">"lon"</span>: <span class="k-num">9.7897</span>
+  }
+]</pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- /stations/access -->
+    <article class="endpoint">
+      <div class="endpoint-head">
+        <span class="method">GET</span>
+        <code class="path">/stations/access</code>
+      </div>
+      <p class="endpoint-desc">Statische Rollstuhl-Zugänglichkeit eines Schweizer Bahnhofs aus der offiziellen BehiG-Bestandsaufnahme der SBB (Dataset <code>bfr-rollstuhl</code>, täglich aktualisiert). Antwortet nur für CH-Bahnhöfe; für DE-/AT-Stationen kommt <code>404</code>.</p>
+
+      <div class="params-title">Query-Parameter</div>
+      <table class="params">
+        <tbody>
+          <tr><td>name</td><td class="type">string</td><td><span class="opt">optional</span></td><td>Bahnhofsname (exakt case-insensitive, sonst LIKE-Suche).</td></tr>
+          <tr><td>didok</td><td class="type">int</td><td><span class="opt">optional</span></td><td>7-stellige DIDOK-ID. Wenn gesetzt, hat sie Vorrang.</td></tr>
+        </tbody>
+      </table>
+      <p class="endpoint-desc" style="font-size:0.85em;opacity:0.75">Mindestens <code>name</code> oder <code>didok</code> muss gesetzt sein.</p>
+
+      <div class="example-title">Beispiel</div>
+      <div class="example-grid">
+        <div class="code">
+          <div class="code-head"><span>Request</span></div>
+<pre>GET /stations/access?name=<span class="k-str">Z%C3%BCrich%20HB</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span>Response · 200 OK</span></div>
+<pre>{
+  <span class="k-key">"level"</span>: <span class="k-str">"autonom"</span>,
+  <span class="k-key">"kanten_gesamt"</span>: <span class="k-num">25</span>,
+  <span class="k-key">"kanten_autonom"</span>: <span class="k-num">22</span>,
+  <span class="k-key">"kanten_assistenz"</span>: <span class="k-num">0</span>,
+  <span class="k-key">"valid_from"</span>: <span class="k-str">"02.09.2026"</span>,
+  <span class="k-key">"valid_to"</span>: <span class="k-str">"02.10.2026"</span>
+}</pre>
+        </div>
+      </div>
+      <p class="endpoint-desc" style="font-size:0.85em;opacity:0.75"><code>level</code> ist einer von <code>autonom</code>, <code>mit_assistenz</code>, <code>nicht_barrierefrei</code>. Die Kanten-Zähler geben an, wie viele Bahnsteig-Kanten pro Bahnhof welchen Level tragen — nützlich, wenn ein Bahnhof gemischt ist.</p>
+    </article>
+
+    <!-- /stations/liftstatus -->
+    <article class="endpoint">
+      <div class="endpoint-head">
+        <span class="method">GET</span>
+        <code class="path">/stations/liftstatus</code>
+      </div>
+      <p class="endpoint-desc">Aktive Aufzugsstörungen an einem Schweizer Bahnhof aus dem SBB-SIRI-SX-Feed (<code>opentransportdata.swiss</code>). Antwortet eine Liste, weil ein Bahnhof mehrere defekte Aufzüge haben kann (z.&nbsp;B. Zürich HB). Leere Liste bei DE-/AT-Bahnhöfen oder wenn kein Ausfall gemeldet ist — kein 404, „ohne Störung" ≠ „unbekannt".</p>
+
+      <div class="params-title">Query-Parameter</div>
+      <table class="params">
+        <tbody>
+          <tr><td>name</td><td class="type">string</td><td><span class="opt">optional</span></td><td>Bahnhofsname (case-insensitive, Substring-Match).</td></tr>
+          <tr><td>osm_node_id</td><td class="type">int</td><td><span class="opt">optional</span></td><td>OSM-Node-ID eines konkreten Aufzugs — filtert auf genau diesen Lift.</td></tr>
+        </tbody>
+      </table>
+      <p class="endpoint-desc" style="font-size:0.85em;opacity:0.75">Mindestens <code>name</code> oder <code>osm_node_id</code> muss gesetzt sein.</p>
+
+      <div class="example-title">Beispiel</div>
+      <div class="example-grid">
+        <div class="code">
+          <div class="code-head"><span>Request</span></div>
+<pre>GET /stations/liftstatus?name=<span class="k-str">Kilchberg%20ZH</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span>Response · 200 OK</span></div>
+<pre>[
+  {
+    <span class="k-key">"situation_number"</span>: <span class="k-str">"ch:1:sstid:100001:…-TT1056445"</span>,
+    <span class="k-key">"station_name"</span>: <span class="k-str">"Kilchberg ZH"</span>,
+    <span class="k-key">"facility_name"</span>: <span class="k-str">"Gleis 1, Zugang Bahnhofstrasse - Überführung"</span>,
+    <span class="k-key">"osm_node_id"</span>: <span class="k-num">12157691830</span>,
+    <span class="k-key">"lat"</span>: <span class="k-num">47.32420273</span>,
+    <span class="k-key">"lon"</span>: <span class="k-num">8.548055869</span>,
+    <span class="k-key">"summary"</span>: <span class="k-str">"Der stufenfreie Zugang zum Bahnhof Kilchberg ZH ist …"</span>,
+    <span class="k-key">"recommendation"</span>: <span class="k-str">"Contact Center Handicap: Tel. 0800 007 102 …"</span>,
+    <span class="k-key">"duration"</span>: <span class="k-str">"Die Einschränkung dauert bis zirka 03.09.2026, 22:00."</span>,
+    <span class="k-key">"since"</span>: <span class="k-str">"2026-07-26T19:58:00Z"</span>,
+    <span class="k-key">"valid_to"</span>: <span class="k-str">"2026-09-03T20:00:00Z"</span>
+  }
+]</pre>
+        </div>
+      </div>
+      <p class="endpoint-desc" style="font-size:0.85em;opacity:0.75"><code>osm_node_id</code> ist der Schlüssel zum deterministischen Match mit dem <code>/lifts</code>-Endpunkt (dort steckt die ID in <code>source_id</code>). Feld-Fallbacks: <code>lat</code>/<code>lon</code> können <code>null</code> sein, wenn der Feed für einen Bahnhof keine Koordinaten liefert — dann Bahnhof-Koordinaten aus <code>/lifts</code> als Fallback verwenden.</p>
+    </article>
+
+    <!-- /lifts/failures -->
+    <article class="endpoint">
+      <div class="endpoint-head">
+        <span class="method">GET</span>
+        <code class="path">/lifts/failures</code>
+      </div>
+      <p class="endpoint-desc">Alle aktuell aktiven CH-Aufzugsstörungen als flache Liste — gedacht für Kartenlayer, die pro OSM-Aufzug prüfen wollen, ob er in einer Störung steht. Kleine Response (typisch &lt; 30 Einträge), empfohlener Client-Cache: 5 Minuten (deckt sich mit dem Poll-Intervall des Servers).</p>
+
+      <div class="example-title">Beispiel</div>
+      <div class="example-grid">
+        <div class="code">
+          <div class="code-head"><span>Request</span></div>
+<pre>GET /lifts/failures</pre>
+        </div>
+        <div class="code">
+          <div class="code-head"><span>Response · 200 OK</span></div>
+<pre>[
+  { <span class="k-key">"osm_node_id"</span>: <span class="k-num">12157691830</span>,
+    <span class="k-key">"station_name"</span>: <span class="k-str">"Kilchberg ZH"</span>,
+    <span class="k-key">"facility_name"</span>: <span class="k-str">"Gleis 1, …"</span>,
+    <span class="k-key">"summary"</span>: <span class="k-str">"…"</span>, <span class="k-key">"duration"</span>: <span class="k-str">"…"</span> },
+  { <span class="k-key">"osm_node_id"</span>: <span class="k-num">8085496702</span>,
+    <span class="k-key">"station_name"</span>: <span class="k-str">"Zürich Altstetten"</span>,
+    <span class="k-key">"facility_name"</span>: <span class="k-str">"Gleis 3/4"</span>, … }
+]</pre>
+        </div>
+      </div>
+      <p class="endpoint-desc" style="font-size:0.85em;opacity:0.75">Objekt-Schema identisch zu <code>/stations/liftstatus</code>. Idee für die App: einmal beim Karten-Start holen, dann jeden Aufzug-Marker rot färben, dessen <code>osm_node_id</code> in der Liste steht.</p>
+    </article>
+  </div>
+</section>
+
+<section id="freshness">
+  <div class="wrap">
+    <div class="section-eyebrow">03 — Datenqualität</div>
+    <h2>Wenn keine Daten kommen, sagen wir das.</h2>
+    <p class="section-lead">Jeder Aufzug trägt ein <code>last_seen</code>-Feld — den Zeitpunkt der letzten erfolgreichen Abfrage seines Quell-Feeds. Aus dem Alter dieses Zeitstempels ergibt sich die einzig ehrliche Interpretation des Status:</p>
+
+    <div class="fresh-grid">
+      <div class="fresh-card ok">
+        <div class="age">≤ 15 Min alt</div>
+        <div class="state"><span class="dot"></span>In Betrieb</div>
+        <div class="desc">Daten sind frisch, <code>state</code> gilt unverändert.</div>
+      </div>
+      <div class="fresh-card stale">
+        <div class="age">15–60 Min alt</div>
+        <div class="state"><span class="dot"></span>Status unklar</div>
+        <div class="desc">Auch bei <code>state = ACTIVE</code> sollte hier <em>„unklar"</em> gezeigt werden — der Feed hat sich nur nicht mehr gemeldet.</div>
+      </div>
+      <div class="fresh-card dark">
+        <div class="age">&gt; 60 Min alt</div>
+        <div class="state"><span class="dot"></span>Feed ist stumm</div>
+        <div class="desc">Quelle ist ausgefallen. Nicht die Aufzüge, sondern die Datenversorgung. Alternative Route planen oder alte Werte ignorieren.</div>
+      </div>
+    </div>
+
+    <p style="color: var(--muted); font-size: 14px; margin-top: 4px;">Diese Logik ist in der iOS- und Android-App direkt sichtbar. Wer die API selbst nutzt, sollte sie mitimplementieren — sonst zeigt die App im Zweifel „alles gut" auf Basis mehrere Stunden alter Daten.</p>
+  </div>
+</section>
+
+<section id="mcp">
+  <div class="wrap">
+    <div class="section-eyebrow">04 — Für LLMs</div>
+    <h2>MCP-Server für Claude, ChatGPT & Co.</h2>
+    <p class="section-lead">Ein Model-Context-Protocol-Endpunkt stellt dieselben Daten als Tool für Sprachmodelle bereit. Der Assistent bekommt echte Live-Störungen zurück — nicht die trainings-alte Vermutung, dass „Bahnhof X einen Aufzug hat".</p>
+
+    <div class="mcp-card">
+      <h3>Endpoint</h3>
+      <p>Streamable HTTP unter <code>https://aufzuege.barrierefrei-unterwegs.info/mcp</code> — read-only, ohne Auth. In Claude/ChatGPT als Custom Connector einbinden. Beispiel-Prompt:</p>
+      <div class="code">
+        <div class="code-head"><span>Prompt</span></div>
+<pre>„Kann ich morgen früh mit dem Rollstuhl von Pinneberg
+nach Berlin Ostkreuz umsteigefrei fahren? Bitte alle
+Aufzüge auf der Route auf aktuelle Störungen prüfen."</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="fair-use">
+  <div class="wrap">
+    <div class="section-eyebrow">05 — Nutzung</div>
+    <h2>Fair Use</h2>
+    <p class="section-lead">Frei nutzbar heißt frei nutzbar — nicht rücksichtslos. Ein paar Regeln, damit der Service für alle stabil bleibt:</p>
+
+    <ul class="rules">
+      <li>Kein API-Key nötig. Bitte trotzdem einen sprechenden <code>User-Agent</code> setzen (z.&nbsp;B. <code>MeineApp/1.0 (kontakt@…)</code>) — hilft bei der Fehlersuche.</li>
+      <li>Weiches Rate-Limit: 60 Requests pro Minute und IP. Wer mehr braucht (Dashboard, Bot, Recherche), meldet sich kurz — dann bekommst du einen höheren Bucket.</li>
+      <li>Alle Daten sind „best effort". Keine Gewähr für Vollständigkeit oder Aktualität. Verwende sie nicht als alleinige Entscheidungsgrundlage in sicherheitskritischen Kontexten.</li>
+      <li>Die Rohdaten stammen von den unter „Datenquellen" genannten Verkehrsverbünden sowie der SBB (SIRI-SX-Aufzugsstörungen und BehiG-Rollstuhl-Zugänglichkeit für die Schweiz, jeweils <code>opentransportdata.swiss</code>) und OpenStreetMap. Deren jeweilige Nutzungsbedingungen gelten unverändert weiter.</li>
+      <li>Kommerzielle Nutzung ist ausdrücklich willkommen — solange der Ursprung genannt wird und der Service nicht mit übermäßigen Requests belastet wird.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap" style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; width: 100%;">
+    <div>
+      Betrieben von <a href="https://ploetzlich-querschnitt.de">plötzlich querschnitt</a> ·
+      Code auf <a href="https://github.com/ambajorat/aufzugsstatus-api">GitHub</a>
+    </div>
+    <div>
+      <a href="/docs">Swagger UI</a> · <a href="/redoc">ReDoc</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('[data-copy]').forEach(block => {
+    const btn = block.querySelector('.copy');
+    const pre = block.querySelector('pre');
+    if (!btn || !pre) return;
+    btn.addEventListener('click', async () => {
+      const text = pre.innerText.replace(/\\\n/g, '');
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = 'Kopiert';
+        btn.classList.add('done');
+        setTimeout(() => { btn.textContent = 'Kopieren'; btn.classList.remove('done'); }, 1600);
+      } catch (e) {
+        btn.textContent = 'Konnte nicht kopieren';
+      }
+    });
+  });
+</script>
