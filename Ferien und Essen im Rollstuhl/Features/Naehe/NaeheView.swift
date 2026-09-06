@@ -167,6 +167,7 @@ struct NaeheView: View {
                     artChip(.toilette, "Toiletten", "toilet.fill")
                     artChip(.parkplatz, "Parkplätze", "parkingsign")
                     artChip(.hotel, "Hotels", "bed.double.fill")
+                    artChip(.ladestation, "E-Laden", "bolt.car.fill")
                     if model.bezug(standort: location.standort) != nil {
                         UmkreisChip(maxMeter: $model.maxEntfernungMeter)
                     }
@@ -182,7 +183,7 @@ struct NaeheView: View {
                     ContentUnavailableView(
                         "Barrierefreie Orte finden",
                         systemImage: "figure.roll",
-                        description: Text("Toiletten, Behindertenparkplätze und Hotels in der Nähe.\nTippe auf 📍 in der Suchleiste oder gib eine Adresse ein."))
+                        description: Text("Toiletten, Parkplätze, Hotels und E-Ladestationen in der Nähe.\nTippe auf 📍 in der Suchleiste oder gib eine Adresse ein."))
                 }
                 else if zeigtKarte { karte } else { liste }
             }
@@ -423,6 +424,7 @@ private struct BarriereMarker: View {
         case .toilette: return .blue
         case .parkplatz: return .green
         case .hotel: return .indigo
+        case .ladestation: return .green
         }
     }
 }

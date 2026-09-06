@@ -3,13 +3,14 @@ import CoreLocation
 
 /// Art eines barrierefreien Ortes in der Nähe.
 enum BarriereArt: String, Codable, CaseIterable, Identifiable {
-    case toilette, parkplatz, hotel
+    case toilette, parkplatz, hotel, ladestation
     var id: String { rawValue }
     var label: String {
         switch self {
         case .toilette: "Toilette"
         case .parkplatz: "Parkplatz"
         case .hotel: "Hotel"
+        case .ladestation: "E-Ladestation"
         }
     }
     var mehrzahl: String {
@@ -17,6 +18,7 @@ enum BarriereArt: String, Codable, CaseIterable, Identifiable {
         case .toilette: "Toiletten"
         case .parkplatz: "Parkplätze"
         case .hotel: "Hotels"
+        case .ladestation: "E-Ladestationen"
         }
     }
     /// SF Symbol für Marker & Liste.
@@ -25,6 +27,7 @@ enum BarriereArt: String, Codable, CaseIterable, Identifiable {
         case .toilette: "toilet.fill"
         case .parkplatz: "parkingsign"
         case .hotel: "bed.double.fill"
+        case .ladestation: "bolt.car.fill"
         }
     }
 }
@@ -121,6 +124,9 @@ extension BarriereOrt {
         }
         if let tourism = tags["tourism"], hotelTourism.contains(tourism) {
             return hotel(id: id, lat: lat, lon: lon, tags: tags, tourism: tourism)
+        }
+        if amenity == "charging_station" {
+            return ladestation(id: id, lat: lat, lon: lon, tags: tags)
         }
         return nil
     }
@@ -240,6 +246,59 @@ extension BarriereOrt {
             id: id, art: .hotel,
             name: tags["name"]?.nilWennLeer ?? typ,
             lat: lat, lon: lon, eignung: eignung(aus: roll),
+            kennzeichnungen: marken, details: details)
+    }
+
+    // MARK: E-Ladestationen
+
+    private static func ladestation(id: String, lat: Double, lon: Double, tags: [String: String]) -> BarriereOrt {
+        let name = tags["name"]?.nilWennLeer
+            ?? tags["operator"]?.nilWennLeer
+            ?? tags["brand"]?.nilWennLeer
+            ?? tags["network"]?.nilWennLeer
+            ?? "E-Ladestation"
+
+        var marken: [Kennzeichnung] = []
+        // Gebühr
+        if let g = gebuehr(aus: tags) { marken.append(g) }
+        // 24/7
+        if tags["opening_hours"] == "24/7" {
+            marken.append(Kennzeichnung(text: "24/7", stil: .gut))
+        }
+        // Kapazität
+        if let cap = tags["capacity"]?.nilWennLeer {
+            marken.append(Kennzeichnung(text: "\(cap) Ladepunkte", stil: .neutral))
+        }
+        // Steckertypen
+        let stecker = tags.keys.filter { $0.hasPrefix("socket:") }.sorted().compactMap { key -> String? in
+            let typ = String(key.dropFirst("socket:".count)).replacingOccurrences(of: "_", with: " ")
+            if let n = tags[key]?.nilWennLeer { return "\(typ) (\(n))" }
+            return typ
+        }
+        if !stecker.isEmpty {
+            marken.append(Kennzeichnung(text: stecker.joined(separator: ", "), stil: .neutral))
+        }
+
+        var details: [String] = []
+        // Adresse
+        let strasse = tags["addr:street"] ?? ""
+        let hn = tags["addr:housenumber"] ?? ""
+        let plz = tags["addr:postcode"] ?? ""
+        let ort = tags["addr:city"] ?? ""
+        var adressTeile: [String] = []
+        if !strasse.isEmpty { adressTeile.append("\(strasse) \(hn)".trimmingCharacters(in: .whitespaces)) }
+        if !plz.isEmpty || !ort.isEmpty { adressTeile.append("\(plz) \(ort)".trimmingCharacters(in: .whitespaces)) }
+        if !adressTeile.isEmpty { details.append(adressTeile.joined(separator: ", ")) }
+        // Öffnungszeiten (nicht 24/7, das steht schon als Chip)
+        if let zeit = tags["opening_hours"]?.nilWennLeer, zeit != "24/7" { details.append(zeit) }
+        // Betreiber (wenn nicht schon der Name)
+        if let op = tags["operator"]?.nilWennLeer, op != name { details.append(op) }
+
+        return BarriereOrt(
+            id: id, art: .ladestation,
+            name: name,
+            lat: lat, lon: lon,
+            eignung: eignung(aus: tags["wheelchair"]),
             kennzeichnungen: marken, details: details)
     }
 }

@@ -87,6 +87,7 @@ enum OverpassService {
           nwr["amenity"="parking_space"]["parking_space"="disabled"](around:\(umkreis));
           nwr["amenity"="parking_space"]["wheelchair"="designated"](around:\(umkreis));
           nwr["tourism"~"hotel|guest_house|hostel|motel|resort"]["wheelchair"~"yes|limited"](around:\(umkreis));
+          nwr["amenity"="charging_station"](around:\(umkreis));
         );
         out center 1500;
         """
