@@ -381,6 +381,7 @@
 					"*.entitlements",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_CFBundleDisplayName = "Barrierefrei unterwegs";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Dein Standort wird nur genutzt, um barrierefreie Orte in deiner Nähe zu zeigen.";
@@ -426,6 +427,7 @@
 					"*.entitlements",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_CFBundleDisplayName = "Barrierefrei unterwegs";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Dein Standort wird nur genutzt, um barrierefreie Orte in deiner Nähe zu zeigen.";
