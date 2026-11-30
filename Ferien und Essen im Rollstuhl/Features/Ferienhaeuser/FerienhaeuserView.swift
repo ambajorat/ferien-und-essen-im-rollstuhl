@@ -152,13 +152,15 @@ struct FerienhaeuserView: View {
     var body: some View {
         NavigationStack(path: $pfad) {
             VStack(spacing: 8) {
-                EinheitsSuchFeld(text: $eingabe, prompt: "Zielort oder Unterkunft",
+                EntprelltesSuchFeld(text: $eingabe, prompt: "Zielort oder Unterkunft",
                                  suchtStandort: suchtStandort,
                                  absenden: { eingabeAbsenden() },
                                  standort: { standortNutzen() },
                                  loeschen: { eingabe = ""; model.suchtext = ""; model.zielortZuruecksetzen() })
                 .onChange(of: eingabe) { _, neu in
-                    model.suchtext = neu == model.zielOrt ? "" : neu
+                    // `eingabe` kommt schon entprellt aus dem EntprelltesSuchFeld.
+                    // Adressen lösen keine Live-Namenssuche aus – Enter sucht den Ort.
+                    model.suchtext = (neu == model.zielOrt || Geocoder.siehtAusWieAdresse(neu)) ? "" : neu
                 }
                 .onChange(of: model.zielOrt) { _, neu in eingabe = neu }
 
@@ -200,7 +202,7 @@ struct FerienhaeuserView: View {
         tastaturSchliessen()
         let q = eingabe.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return }
-        if model.namensTreffer(q) > 0 {
+        if !Geocoder.siehtAusWieAdresse(q), model.namensTreffer(q) > 0 {
             model.suchtext = q
             return
         }

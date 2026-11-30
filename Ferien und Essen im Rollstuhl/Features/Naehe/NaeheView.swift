@@ -31,7 +31,24 @@ final class NaeheModel {
     }
 
     /// Filtert nach Art und Entfernung; sortiert nach Nähe zum Bezugspunkt.
+    @ObservationIgnored private var cacheSchluessel = ""
+    @ObservationIgnored private var cacheErgebnis: [BarriereOrt] = []
+
+    /// Gecachte Variante – die View fragt pro Render mehrfach (Kontextzeile, Liste/Karte).
     func gefiltert(standort: CLLocation?) -> [BarriereOrt] {
+        let pos = standort.map { "\(Int($0.coordinate.latitude * 2000)),\(Int($0.coordinate.longitude * 2000))" } ?? "-"
+        let z = zentrum.map { "\($0.latitude),\($0.longitude)" } ?? "-"
+        let schluessel = [suchtext, "\(String(describing: artFilter))", "\(maxEntfernungMeter)", adresse,
+                          z, pos, "\(orte.count)", String(describing: orte.last?.id), "\(ladeGeneration)", "\(laedt)"]
+            .joined(separator: "|")
+        if schluessel == cacheSchluessel { return cacheErgebnis }
+        let ergebnis = berechneGefiltert(standort: standort)
+        cacheSchluessel = schluessel
+        cacheErgebnis = ergebnis
+        return ergebnis
+    }
+
+    private func berechneGefiltert(standort: CLLocation?) -> [BarriereOrt] {
         let bezugspunkt = bezug(standort: standort)
         let q = suchtext.trimmingCharacters(in: .whitespaces)
         return orte
@@ -159,13 +176,15 @@ struct NaeheView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
-                EinheitsSuchFeld(text: $eingabe, prompt: "Adresse, Ort oder Name",
+                EntprelltesSuchFeld(text: $eingabe, prompt: "Adresse, Ort oder Name",
                                  suchtStandort: suchtStandort,
                                  absenden: { eingabeAbsenden() },
                                  standort: { standortSuchen() },
                                  loeschen: { eingabe = ""; model.suchtext = "" })
                 .onChange(of: eingabe) { _, neu in
-                    model.suchtext = neu == model.adresse ? "" : neu
+                    // `eingabe` kommt schon entprellt aus dem EntprelltesSuchFeld.
+                    // Adressen lösen keine Live-Namenssuche aus – Enter sucht den Ort.
+                    model.suchtext = (neu == model.adresse || Geocoder.siehtAusWieAdresse(neu)) ? "" : neu
                 }
                 .onChange(of: model.adresse) { _, neu in eingabe = neu }
 
@@ -233,6 +252,9 @@ struct NaeheView: View {
         tastaturSchliessen()
         let q = eingabe.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return }
+        // Adresse (Hausnummer, Komma, „…straße") → immer Ortssuche. Ladestationen tragen
+        // ihre Adresse in den Details; sonst würde die Straße nur die Liste filtern.
+        if Geocoder.siehtAusWieAdresse(q) { adresseSuchen(); return }
         let treffer = model.orte.contains { o in
             o.name.localizedCaseInsensitiveContains(q) || o.details.contains { $0.localizedCaseInsensitiveContains(q) }
         }

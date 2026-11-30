@@ -24,6 +24,7 @@ actor NominatimService {
             .init(name: "format", value: "json"),
             .init(name: "limit", value: "1"),
             .init(name: "accept-language", value: "de"),
+            .init(name: "countrycodes", value: "de,at,ch,li"),
         ]
         var req = URLRequest(url: comps.url!)
         req.setValue(AppConfig.userAgent, forHTTPHeaderField: "User-Agent")
