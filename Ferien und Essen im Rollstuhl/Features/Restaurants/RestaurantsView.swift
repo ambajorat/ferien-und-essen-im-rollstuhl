@@ -37,8 +37,6 @@ final class RestaurantsModel {
     @ObservationIgnored private var cacheErgebnis: [Restaurant] = []
     @ObservationIgnored private var basisSchluessel = ""
     @ObservationIgnored private var basisErgebnis: [Restaurant] = []
-    @ObservationIgnored private var basisSchluessel = ""
-    @ObservationIgnored private var basisErgebnis: [Restaurant] = []
 
     /// Gecachte Variante – die View fragt pro Render mehrfach (Kontextzeile, Liste, Sheet).
     func gefiltert(standort: CLLocation?) -> [Restaurant] {
