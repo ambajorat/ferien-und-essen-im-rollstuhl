@@ -153,3 +153,56 @@ struct PunkteAuswahl: View {
         .pickerStyle(.segmented)
     }
 }
+
+/// Suchfeld mit eigenem Text-State: Tippen rendert nur dieses Feld neu, nicht den
+/// ganzen Tab (Liste/Karte mit tausenden Einträgen). Nach außen geht der Text erst
+/// nach einer Tipp-Pause – oder sofort beim Absenden/Löschen.
+struct EntprelltesSuchFeld: View {
+    @Binding var text: String
+    var prompt: String
+    var suchtStandort: Bool
+    var absenden: () -> Void
+    var standort: () -> Void
+    var loeschen: () -> Void
+    var verzoegerung: Duration = .milliseconds(300)
+
+    @State private var lokal = ""
+    @State private var zuletztGesendet = ""
+
+    var body: some View {
+        EinheitsSuchFeld(text: $lokal, prompt: prompt, suchtStandort: suchtStandort,
+                         absenden: { senden(); absenden() },
+                         standort: standort,
+                         loeschen: { lokal = ""; senden(); loeschen() })
+            .onAppear { lokal = text; zuletztGesendet = text }
+            .onChange(of: text) { _, neu in
+                // Von außen gesetzt (z. B. geladener Ortsname) → übernehmen.
+                // Eigene, gerade gesendete Werte nicht zurückspielen (sonst Zeichenverlust).
+                if neu != zuletztGesendet { lokal = neu; zuletztGesendet = neu }
+            }
+            .task(id: lokal) {
+                guard lokal != zuletztGesendet else { return }
+                try? await Task.sleep(for: verzoegerung)
+                guard !Task.isCancelled else { return }
+                senden()
+            }
+    }
+
+    private func senden() {
+        zuletztGesendet = lokal
+        if text != lokal { text = lokal }
+    }
+}
+
+/// Für schnelle Suche: klein, ohne Akzente („Café" → „cafe"). Threadsicher.
+nonisolated func suchFaltung(_ s: String) -> String {
+    s.lowercased()   // schnell; folding(diacriticInsensitive) war beim Indexbau zu langsam
+}
+
+/// Schnelle Luftlinie in Metern (äquirektangulär, auf Stadtebene genau genug) –
+/// ohne CLLocation-Objekte. Zum Sortieren/Filtern tausender Einträge.
+nonisolated func schnelleDistanz(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
+    let x = (lon2 - lon1) * cos((lat1 + lat2) * .pi / 360) * 111_320
+    let y = (lat2 - lat1) * 110_540
+    return (x * x + y * y).squareRoot()
+}

@@ -33,16 +33,37 @@ final class RestaurantsModel {
 
     /// Filtert nach Punkten, Quelle, Volltext und Entfernung; sortiert nach Nähe
     /// zum Bezugspunkt (falls vorhanden), sonst nach Punkten.
+    @ObservationIgnored private var cacheSchluessel = ""
+    @ObservationIgnored private var cacheErgebnis: [Restaurant] = []
+    @ObservationIgnored private var basisSchluessel = ""
+    @ObservationIgnored private var basisErgebnis: [Restaurant] = []
+    @ObservationIgnored private var basisSchluessel = ""
+    @ObservationIgnored private var basisErgebnis: [Restaurant] = []
+
+    /// Gecachte Variante – die View fragt pro Render mehrfach (Kontextzeile, Liste, Sheet).
     func gefiltert(standort: CLLocation?) -> [Restaurant] {
+        let pos = standort.map { "\(Int($0.coordinate.latitude * 2000)),\(Int($0.coordinate.longitude * 2000))" } ?? "-"
+        let schluessel = [suchtext, "\(nurGemerkte)", "\(scoreSchwelle)", "\(String(describing: quellenFilter))",
+                          "\(maxEntfernungMeter)", pos, "\(restaurants.count)", String(describing: restaurants.last?.id), "\(bestandKomplett.count)",
+                          "\(Merkliste.shared.restaurants.count)", "\(ladeGeneration)", "\(ergaenzeOSM)", "\(laedt)"]
+            .joined(separator: "|")
+        if schluessel == cacheSchluessel { return cacheErgebnis }
+        let ergebnis = berechneGefiltert(standort: standort)
+        cacheSchluessel = schluessel
+        cacheErgebnis = ergebnis
+        return ergebnis
+    }
+
+    private func berechneGefiltert(standort: CLLocation?) -> [Restaurant] {
         // Mit Standort nach Nähe sortieren, sonst nach Punkten.
+        // Entfernung EINMAL pro Eintrag (schnelle Formel) statt 2 CLLocations pro Vergleich.
         func sortiere(_ liste: [Restaurant]) -> [Restaurant] {
-            liste.sorted { a, b in
-                if let s = standort {
-                    return (a.entfernungMeter(von: s) ?? .greatestFiniteMagnitude)
-                         < (b.entfernungMeter(von: s) ?? .greatestFiniteMagnitude)
-                }
-                return (a.score ?? 0) > (b.score ?? 0)
+            if let s = standort {
+                let la = s.coordinate.latitude, lo = s.coordinate.longitude
+                return liste.map { ($0, schnelleDistanz(la, lo, $0.lat, $0.lon)) }
+                    .sorted { $0.1 < $1.1 }.map(\.0)
             }
+            return liste.sorted { ($0.score ?? 0) > ($1.score ?? 0) }
         }
 
         // Merkliste: gespeicherte Einträge (auch aus anderen Städten), unabhängig
@@ -57,24 +78,42 @@ final class RestaurantsModel {
         // Namenssuche über den GESAMTEN Bestand (bundesweit), nicht nur den Umkreis –
         // Punkte-/Entfernungsfilter werden ignoriert, damit man einen Eintrag immer findet.
         // Nächste zuerst; ohne Standort nach Punkten. Auf 200 Treffer begrenzt.
-        if !q.isEmpty {
-            let basis = bestandKomplett.isEmpty ? restaurants : bestandKomplett
-            let treffer = basis.filter { r in
+        if q.count >= 3 {   // 1–2 Zeichen treffen zehntausende Einträge → erst ab 3
+            let treffer: [Restaurant]
+            if !bestandKomplett.isEmpty, suchIndex.count == bestandKomplett.count {
+                let f = suchFaltung(q), mitRest = q.count >= 4
+                treffer = zip(bestandKomplett, suchIndex).compactMap { r, i in
+                    (i.name.contains(f) || (mitRest && i.rest.contains(f))) ? r : nil
+                }
+            } else {
+            // Index noch im Aufbau → NIE den Gesamtbestand (84k) mit localized-Vergleich
+            // durchsuchen, sondern nur den geladenen Umkreis (klein, schnell).
+            treffer = restaurants.filter { r in
                 r.name.localizedCaseInsensitiveContains(q)
                 || (q.count >= 4 && ((r.district ?? "").localizedCaseInsensitiveContains(q)
                     || (r.adresse ?? "").localizedCaseInsensitiveContains(q)
                     || r.stadt.localizedCaseInsensitiveContains(q)))
             }
+            }
             return Array(sortiere(treffer).prefix(200))
         }
 
-        return sortiere(restaurants
+        // Grundliste (ohne Suchtext) separat cachen: Tippen ändert sie nicht → nie neu sortieren.
+        let pos = standort.map { "\(Int($0.coordinate.latitude * 2000)),\(Int($0.coordinate.longitude * 2000))" } ?? "-"
+        let basisKey = ["\(scoreSchwelle)", "\(String(describing: quellenFilter))", "\(maxEntfernungMeter)",
+                        pos, "\(restaurants.count)", String(describing: restaurants.last?.id),
+                        "\(ladeGeneration)", "\(ergaenzeOSM)", "\(laedt)"].joined(separator: "|")
+        if basisKey == basisSchluessel { return basisErgebnis }
+        let ergebnis = sortiere(restaurants
             .filter { scoreSchwelle == 0 || ($0.score ?? 0) >= Double(scoreSchwelle) }
             .filter { quellenFilter == nil || $0.quelle == quellenFilter }
             .filter { r in
                 guard maxEntfernungMeter > 0, let s = standort else { return true }
-                return (r.entfernungMeter(von: s) ?? .greatestFiniteMagnitude) <= maxEntfernungMeter
+                return schnelleDistanz(s.coordinate.latitude, s.coordinate.longitude, r.lat, r.lon) <= maxEntfernungMeter
             })
+        basisSchluessel = basisKey
+        basisErgebnis = ergebnis
+        return ergebnis
     }
 
     /// OSM-Einträge in Hamburg zusätzlich zur Kern-Liste laden (wie der Schalter auf der Website).
@@ -87,8 +126,21 @@ final class RestaurantsModel {
     /// damit man „Bullerei" findet, ohne erst Hamburg zu laden.
     var bestandKomplett: [Restaurant] = []
 
+    /// Gefalteter Suchindex parallel zu `bestandKomplett` (schnell statt localized-Vergleich).
+    @ObservationIgnored private var suchIndex: [(name: String, rest: String)] = []
+
     func bestandLaden() async {
         guard bestandKomplett.isEmpty else { return }
+        defer {
+            // Index im Hintergrund bauen – blockiert das Tippen nicht.
+            let roh = bestandKomplett.map { ($0.name, "\($0.district ?? "") \($0.adresse ?? "") \($0.stadt)") }
+            Task {
+                let index = await Task.detached(priority: .utility) {
+                    roh.map { (name: suchFaltung($0.0), rest: suchFaltung($0.1)) }
+                }.value
+                if index.count == bestandKomplett.count { suchIndex = index }
+            }
+        }
         async let kuratiert = (try? CuratedDataService.hamburgRestaurants()) ?? []
         async let feed = RestaurantFeed.shared.alle() ?? []
         let (k, f) = await (kuratiert, feed)
@@ -100,14 +152,26 @@ final class RestaurantsModel {
             return !k.contains { $0.istWahrscheinlichDasselbe(wie: o) }
         }
     }
-    var istHamburg: Bool { stadt.lowercased().contains("hamburg") }
+    /// Hamburg-Modus (kuratierte Liste) nur bei „Hamburg" als eigenem Wort –
+    /// „Hamburger Straße 5, Pinneberg" ist KEIN Hamburg.
+    var istHamburg: Bool {
+        stadt.range(of: #"\bhamburg\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+    /// Nur „Hamburg" eingegeben (keine Adresse/kein Stadtteil)?
+    private var nurHamburg: Bool {
+        stadt.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare("Hamburg") == .orderedSame
+    }
 
     // MARK: Ein Suchfeld für Ort UND Name (1.6)
 
     /// Wie viele Einträge im Bestand den Text im NAMEN tragen (nicht Stadt/Adresse).
     func namensTreffer(_ q: String) -> Int {
-        let basis = bestandKomplett.isEmpty ? restaurants : bestandKomplett
-        return basis.lazy.filter { $0.name.localizedCaseInsensitiveContains(q) }.prefix(50).count
+        // Schnell über den Index, sonst nur über den geladenen Umkreis (nie 84k localized).
+        if !bestandKomplett.isEmpty, suchIndex.count == bestandKomplett.count {
+            let f = suchFaltung(q)
+            return suchIndex.lazy.filter { $0.name.contains(f) }.prefix(50).count
+        }
+        return restaurants.lazy.filter { $0.name.localizedCaseInsensitiveContains(q) }.prefix(50).count
     }
 
     /// Sieht die Eingabe wie ein Ort aus? Ja, wenn mehrere Bestandseinträge genau
@@ -179,7 +243,19 @@ final class RestaurantsModel {
         defer { if aktuell() { laedt = false; ergaenzeOSM = false } }
         do {
             if istHamburg {
-                if !ortAusStandort { zentrum = CLLocation(latitude: 53.5503, longitude: 9.9937) }
+                if !ortAusStandort {
+                    // Adresse/Stadtteil in Hamburg → Bezugspunkt & Karte auf die Adresse,
+                    // nicht pauschal aufs Rathaus.
+                    var p = CLLocationCoordinate2D(latitude: 53.5503, longitude: 9.9937)
+                    var span = MKCoordinateSpan(latitudeDelta: 0.15, longitudeDelta: 0.25)
+                    if !nurHamburg, let g = await Geocoder.koordinate(fuer: stadt) {
+                        p = g
+                        span = .init(latitudeDelta: 0.03, longitudeDelta: 0.05)
+                    }
+                    guard aktuell() else { return }
+                    zentrum = CLLocation(latitude: p.latitude, longitude: p.longitude)
+                    kamera = .region(.init(center: p, span: span))
+                }
                 let kuratiert = try await CuratedDataService.hamburgRestaurants()
                 guard aktuell() else { return }
                 restaurants = kuratiert
@@ -268,14 +344,17 @@ struct RestaurantsView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: Theme.Abstand.s) {
-                EinheitsSuchFeld(text: $eingabe, prompt: "Ort, Adresse oder Restaurant",
+                EntprelltesSuchFeld(text: $eingabe, prompt: "Ort, Adresse oder Restaurant",
                                  suchtStandort: suchtStandort,
                                  absenden: { eingabeAbsenden() },
                                  standort: { standortSuchen() },
                                  loeschen: { eingabe = ""; model.suchtext = "" })
                 .onChange(of: eingabe) { _, neu in
-                    // Gleich dem geladenen Ort = keine Namenssuche (Feld zeigt nur, wo wir sind).
-                    model.suchtext = neu == model.stadt ? "" : neu
+                    // `eingabe` kommt schon entprellt aus dem EntprelltesSuchFeld.
+                    // Adressen lösen keine Live-Namenssuche aus – Enter sucht den Ort.
+                    // Namenssuche erst ab 3 Zeichen – vorher bleibt die Liste unverändert.
+                    model.suchtext = (neu == model.stadt || Geocoder.siehtAusWieAdresse(neu)
+                                      || neu.trimmingCharacters(in: .whitespaces).count < 3) ? "" : neu
                 }
                 .onChange(of: model.stadt) { _, neu in eingabe = neu }
 
@@ -368,7 +447,7 @@ struct RestaurantsView: View {
         tastaturSchliessen()
         let q = eingabe.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return }
-        if model.namensTreffer(q) > 0, !model.siehtAusWieOrt(q) {
+        if !Geocoder.siehtAusWieAdresse(q), model.namensTreffer(q) > 0, !model.siehtAusWieOrt(q) {
             model.suchtext = q
             return
         }
