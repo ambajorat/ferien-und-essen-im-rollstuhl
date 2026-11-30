@@ -35,13 +35,15 @@ final class RestaurantsModel {
     /// zum Bezugspunkt (falls vorhanden), sonst nach Punkten.
     @ObservationIgnored private var cacheSchluessel = ""
     @ObservationIgnored private var cacheErgebnis: [Restaurant] = []
+    @ObservationIgnored private var basisSchluessel = ""
+    @ObservationIgnored private var basisErgebnis: [Restaurant] = []
 
     /// Gecachte Variante – die View fragt pro Render mehrfach (Kontextzeile, Liste, Sheet).
     func gefiltert(standort: CLLocation?) -> [Restaurant] {
         let pos = standort.map { "\(Int($0.coordinate.latitude * 2000)),\(Int($0.coordinate.longitude * 2000))" } ?? "-"
         let schluessel = [suchtext, "\(nurGemerkte)", "\(scoreSchwelle)", "\(String(describing: quellenFilter))",
                           "\(maxEntfernungMeter)", pos, "\(restaurants.count)", String(describing: restaurants.last?.id), "\(bestandKomplett.count)",
-                          "\(Merkliste.shared.restaurants.count)", "\(ladeGeneration)", "\(ergaenzeOSM)", "\(laedt)"]
+                          "\(Merkliste.shared.restaurants.count)", "\(ladeGeneration)", "\(ergaenzeOSM)", "\(laedt)", "\(nurGeoeffnete)"]
             .joined(separator: "|")
         if schluessel == cacheSchluessel { return cacheErgebnis }
         let ergebnis = berechneGefiltert(standort: standort)
@@ -52,14 +54,14 @@ final class RestaurantsModel {
 
     private func berechneGefiltert(standort: CLLocation?) -> [Restaurant] {
         // Mit Standort nach Nähe sortieren, sonst nach Punkten.
+        // Entfernung EINMAL pro Eintrag (schnelle Formel) statt 2 CLLocations pro Vergleich.
         func sortiere(_ liste: [Restaurant]) -> [Restaurant] {
-            liste.sorted { a, b in
-                if let s = standort {
-                    return (a.entfernungMeter(von: s) ?? .greatestFiniteMagnitude)
-                         < (b.entfernungMeter(von: s) ?? .greatestFiniteMagnitude)
-                }
-                return (a.score ?? 0) > (b.score ?? 0)
+            if let s = standort {
+                let la = s.coordinate.latitude, lo = s.coordinate.longitude
+                return liste.map { ($0, schnelleDistanz(la, lo, $0.lat, $0.lon)) }
+                    .sorted { $0.1 < $1.1 }.map(\.0)
             }
+            return liste.sorted { ($0.score ?? 0) > ($1.score ?? 0) }
         }
 
         // Merkliste: gespeicherte Einträge (auch aus anderen Städten), unabhängig
@@ -98,14 +100,23 @@ final class RestaurantsModel {
             return Array(sortiere(treffer).prefix(200))
         }
 
-        return sortiere(restaurants
+        // Grundliste (ohne Suchtext) separat cachen: Tippen ändert sie nicht → nie neu sortieren.
+        let pos = standort.map { "\(Int($0.coordinate.latitude * 2000)),\(Int($0.coordinate.longitude * 2000))" } ?? "-"
+        let basisKey = ["\(scoreSchwelle)", "\(String(describing: quellenFilter))", "\(maxEntfernungMeter)",
+                        "\(nurGeoeffnete)", pos, "\(restaurants.count)", String(describing: restaurants.last?.id),
+                        "\(ladeGeneration)", "\(ergaenzeOSM)", "\(laedt)"].joined(separator: "|")
+        if basisKey == basisSchluessel { return basisErgebnis }
+        let ergebnis = sortiere(restaurants
             .filter { scoreSchwelle == 0 || ($0.score ?? 0) >= Double(scoreSchwelle) }
             .filter { quellenFilter == nil || $0.quelle == quellenFilter }
             .filter { r in
                 guard maxEntfernungMeter > 0, let s = standort else { return true }
-                return (r.entfernungMeter(von: s) ?? .greatestFiniteMagnitude) <= maxEntfernungMeter
+                return schnelleDistanz(s.coordinate.latitude, s.coordinate.longitude, r.lat, r.lon) <= maxEntfernungMeter
             }
             .filter { !nurGeoeffnete || $0.offenJetzt == true })
+        basisSchluessel = basisKey
+        basisErgebnis = ergebnis
+        return ergebnis
     }
 
     /// OSM-Einträge in Hamburg zusätzlich zur Kern-Liste laden (wie der Schalter auf der Website).
@@ -354,7 +365,9 @@ struct RestaurantsView: View {
                 .onChange(of: eingabe) { _, neu in
                     // `eingabe` kommt schon entprellt aus dem EntprelltesSuchFeld.
                     // Adressen lösen keine Live-Namenssuche aus – Enter sucht den Ort.
-                    model.suchtext = (neu == model.stadt || Geocoder.siehtAusWieAdresse(neu)) ? "" : neu
+                    // Namenssuche erst ab 3 Zeichen – vorher bleibt die Liste unverändert.
+                    model.suchtext = (neu == model.stadt || Geocoder.siehtAusWieAdresse(neu)
+                                      || neu.trimmingCharacters(in: .whitespaces).count < 3) ? "" : neu
                 }
                 .onChange(of: model.stadt) { _, neu in eingabe = neu }
 

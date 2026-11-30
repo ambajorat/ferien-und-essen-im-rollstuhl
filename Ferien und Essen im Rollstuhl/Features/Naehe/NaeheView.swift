@@ -68,10 +68,11 @@ final class NaeheModel {
                 return o.details.first(where: Oeffnungszeiten.istZeitangabe)
                     .flatMap { Oeffnungszeiten.offen($0) } == true
             }
-            .sorted {
-                ($0.entfernungMeter(von: bezugspunkt) ?? .greatestFiniteMagnitude)
-                    < ($1.entfernungMeter(von: bezugspunkt) ?? .greatestFiniteMagnitude)
-            }
+            // Entfernung EINMAL pro Eintrag (schnelle Formel) statt 2 CLLocations pro Vergleich.
+            .map { o in (o, bezugspunkt.map { schnelleDistanz($0.coordinate.latitude, $0.coordinate.longitude, o.lat, o.lon) }
+                              ?? .greatestFiniteMagnitude) }
+            .sorted { $0.1 < $1.1 }
+            .map(\.0)
     }
 
     /// Kurze Zusammenfassung „3 Toiletten · 2 Parkplätze · 1 Hotel" (nur vorhandene Arten).

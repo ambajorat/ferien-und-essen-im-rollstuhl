@@ -198,3 +198,12 @@ struct EntprelltesSuchFeld: View {
 nonisolated func suchFaltung(_ s: String) -> String {
     s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
 }
+
+/// Schnelle Luftlinie in Metern (äquirektangulär, auf Stadtebene genau genug) –
+/// ohne CLLocation-Objekte. Zum Sortieren/Filtern tausender Einträge.
+nonisolated func schnelleDistanz(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
+    let x = (lon2 - lon1) * cos((lat1 + lat2) * .pi / 360) * 111_320
+    let y = (lat2 - lat1) * 110_540
+    return (x * x + y * y).squareRoot()
+}
+
