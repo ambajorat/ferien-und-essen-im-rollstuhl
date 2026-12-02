@@ -11,9 +11,12 @@ actor OrteFeed {
     /// Alle POIs (Session-Cache). nil, wenn der Feed nicht geladen werden konnte.
     func alle() async -> [BarriereOrt]? {
         if let geladen { return geladen }
+        // Sportstätten parallel laden; fehlen sie (z. B. Feed noch nicht da), bleibt der Rest.
+        async let sport: [BarriereOrt]? = try? await CuratedDataService.barrierefreieSport()
         if let orte = try? await CuratedDataService.barrierefreieOrte() {
-            geladen = orte
-            return orte
+            let alle = orte + ((await sport) ?? [])
+            geladen = alle
+            return alle
         }
         return nil
     }

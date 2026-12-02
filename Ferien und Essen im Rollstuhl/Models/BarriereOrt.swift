@@ -3,7 +3,7 @@ import CoreLocation
 
 /// Art eines barrierefreien Ortes in der Nähe.
 enum BarriereArt: String, Codable, CaseIterable, Identifiable {
-    case toilette, parkplatz, hotel, ladestation
+    case toilette, parkplatz, hotel, ladestation, sport
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -11,6 +11,7 @@ enum BarriereArt: String, Codable, CaseIterable, Identifiable {
         case .parkplatz: "Parkplatz"
         case .hotel: "Hotel"
         case .ladestation: "E-Ladestation"
+        case .sport: "Sportstätte"
         }
     }
     var mehrzahl: String {
@@ -19,6 +20,7 @@ enum BarriereArt: String, Codable, CaseIterable, Identifiable {
         case .parkplatz: "Parkplätze"
         case .hotel: "Hotels"
         case .ladestation: "E-Ladestationen"
+        case .sport: "Sportstätten"
         }
     }
     /// SF Symbol für Marker & Liste.
@@ -28,6 +30,7 @@ enum BarriereArt: String, Codable, CaseIterable, Identifiable {
         case .parkplatz: "parkingsign"
         case .hotel: "bed.double.fill"
         case .ladestation: "bolt.car.fill"
+        case .sport: "sportscourt.fill"
         }
     }
 }
@@ -127,6 +130,9 @@ extension BarriereOrt {
         }
         if amenity == "charging_station" {
             return ladestation(id: id, lat: lat, lon: lon, tags: tags)
+        }
+        if let leisure = tags["leisure"], let typ = sportTypen[leisure] {
+            return sport(id: id, lat: lat, lon: lon, tags: tags, leisure: leisure, typ: typ)
         }
         return nil
     }
@@ -300,5 +306,67 @@ extension BarriereOrt {
             lat: lat, lon: lon,
             eignung: eignung(aus: tags["wheelchair"]),
             kennzeichnungen: marken, details: details)
+    }
+}
+
+// MARK: - Sportstätten (muss zu Backend/sport_export.py passen)
+
+extension BarriereOrt {
+    /// OSM `leisure`-Werte, die als Sportstätte gelten → Anzeigename.
+    static let sportTypen: [String: String] = [
+        "sports_centre": "Sportzentrum", "sports_hall": "Sporthalle", "stadium": "Stadion",
+        "swimming_pool": "Schwimmbad", "fitness_centre": "Fitnessstudio", "ice_rink": "Eisbahn",
+    ]
+    private static let sportartenDE: [String: String] = [
+        "soccer": "Fußball", "swimming": "Schwimmen", "tennis": "Tennis", "fitness": "Fitness",
+        "multi": "Mehrzweck", "basketball": "Basketball", "handball": "Handball",
+        "volleyball": "Volleyball", "athletics": "Leichtathletik", "ice_skating": "Eislauf",
+        "ice_hockey": "Eishockey", "gymnastics": "Turnen", "climbing": "Klettern",
+        "equestrian": "Reiten", "table_tennis": "Tischtennis", "badminton": "Badminton",
+        "wheelchair_basketball": "Rollstuhlbasketball", "wheelchair_rugby": "Rollstuhlrugby",
+        "boccia": "Boccia", "bouldering": "Bouldern", "rowing": "Rudern", "canoe": "Kanu",
+    ]
+
+    /// Nur mit Rollstuhl-Angabe (yes/limited/designated), nicht privat;
+    /// unbenannte Becken/Studios (meist privat) werden ausgelassen.
+    fileprivate static func sport(id: String, lat: Double, lon: Double,
+                                  tags: [String: String], leisure: String, typ: String) -> BarriereOrt? {
+        guard let roll = tags["wheelchair"], ["yes", "limited", "designated"].contains(roll) else { return nil }
+        if let access = tags["access"], access == "private" || access == "no" { return nil }
+        let name = tags["name"]?.trimmingCharacters(in: .whitespaces) ?? ""
+        if name.isEmpty, leisure == "swimming_pool" || leisure == "fitness_centre" { return nil }
+
+        var marken = [Kennzeichnung(text: typ, stil: .neutral)]
+        let arten = (tags["sport"] ?? "").split(separator: ";")
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            .map { sportartenDE[$0] ?? $0.replacingOccurrences(of: "_", with: " ").capitalized }
+        var eindeutig: [String] = []
+        for a in arten where !eindeutig.contains(a) { eindeutig.append(a) }
+        if !eindeutig.isEmpty {
+            marken.append(Kennzeichnung(text: eindeutig.prefix(4).joined(separator: ", "), stil: .neutral))
+        }
+        if (tags["toilets:wheelchair"] ?? tags["wheelchair:toilets"]) == "yes" {
+            marken.append(Kennzeichnung(text: "Rolli-WC", stil: .gut))
+        }
+        switch tags["fee"] {
+        case "yes", "some": marken.append(Kennzeichnung(text: "kostenpflichtig", stil: .warnung))
+        case "no": marken.append(Kennzeichnung(text: "kostenlos", stil: .gut))
+        default: break
+        }
+
+        var details: [String] = []
+        if let b = (tags["wheelchair:description:de"] ?? tags["wheelchair:description"])?
+            .trimmingCharacters(in: .whitespaces), !b.isEmpty { details.append(b) }
+        let strasse = "\(tags["addr:street"] ?? "") \(tags["addr:housenumber"] ?? "")".trimmingCharacters(in: .whitespaces)
+        let ort = "\(tags["addr:postcode"] ?? "") \(tags["addr:city"] ?? "")".trimmingCharacters(in: .whitespaces)
+        let adresse = [strasse, ort].filter { !$0.isEmpty }.joined(separator: ", ")
+        if !adresse.isEmpty { details.append(adresse) }
+        if let z = tags["opening_hours"]?.trimmingCharacters(in: .whitespaces), !z.isEmpty { details.append(z) }
+        if let op = tags["operator"]?.trimmingCharacters(in: .whitespaces), !op.isEmpty, op != name { details.append(op) }
+
+        return BarriereOrt(id: id, art: .sport, name: name.isEmpty ? typ : name,
+                           lat: lat, lon: lon,
+                           eignung: roll == "limited" ? .eingeschraenkt : .barrierefrei,
+                           kennzeichnungen: marken, details: details)
     }
 }

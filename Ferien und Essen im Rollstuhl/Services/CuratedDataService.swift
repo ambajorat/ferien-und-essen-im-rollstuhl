@@ -13,7 +13,14 @@ enum CuratedDataService {
 
     /// Vorgebackene „In der Nähe"-POIs (Toiletten/Parkplätze/Hotels).
     static func barrierefreieOrte() async throws -> [BarriereOrt] {
-        try await lade(AppConfig.orteJSON, cacheName: "barrierefreie-orte.json")
+        let liste: TolerantListe<BarriereOrt> = try await lade(AppConfig.orteJSON, cacheName: "barrierefreie-orte.json")
+        return liste.werte
+    }
+
+    /// Sportstätten mit Rollstuhl-Angabe (eigener Feed, fehlertolerant).
+    static func barrierefreieSport() async throws -> [BarriereOrt] {
+        let liste: TolerantListe<BarriereOrt> = try await lade(AppConfig.sportJSON, cacheName: "barrierefreie-sport.json")
+        return liste.werte
     }
 
     /// Vorgebackene „Essen"-Restaurants (bundesweit, barrierefrei getaggt).
@@ -46,4 +53,25 @@ enum CuratedDataService {
             throw error
         }
     }
+}
+
+/// Dekodiert ein JSON-Array fehlertolerant: Einträge, die nicht passen (z. B. eine neue
+/// `art` aus einem neueren Feed), werden übersprungen – statt den ganzen Feed zu verwerfen.
+struct TolerantListe<T: Decodable>: Decodable {
+    let werte: [T]
+
+    init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        var w: [T] = []
+        while !c.isAtEnd {
+            if let x = try? c.decode(T.self) {
+                w.append(x)
+            } else {
+                _ = try? c.decode(Ueberspringen.self)   // Index weiterschieben
+            }
+        }
+        werte = w
+    }
+
+    private struct Ueberspringen: Decodable {}
 }

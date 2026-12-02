@@ -11,7 +11,7 @@ import androidx.compose.material.icons.filled.Accessible
 import androidx.compose.material.icons.filled.Hotel
 import androidx.compose.material.icons.filled.LocalParking
 import androidx.compose.material.icons.filled.EvStation
-import androidx.compose.material.icons.filled.EvStation
+import androidx.compose.material.icons.filled.SportsBasketball
 import androidx.compose.material.icons.filled.Wc
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -74,7 +74,7 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
         Spacer(Modifier.height(8.dp))
         ChipZeile {
             // Art als direkte Chips (Hauptmodus); nochmal tippen = alle.
-            listOf("toilette" to "Toiletten", "parkplatz" to "Parkplätze", "hotel" to "Hotels", "ladestation" to "E-Laden")
+            listOf("toilette" to "Toiletten", "parkplatz" to "Parkplätze", "hotel" to "Hotels", "ladestation" to "E-Laden", "sport" to "Sport")
                 .forEach { (wert, label) ->
                     FilterChip(selected = art == wert, onClick = { art = if (art == wert) "alle" else wert }, label = { Text(label) })
                 }
@@ -94,12 +94,12 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
         if (suchtext.isNotBlank())
             KontextZeile("„${suchtext.trim()}“ · ${gefiltert.size} Treffer", "Als Ort suchen") { alsOrtSuchen() }
         else if (orte.isNotEmpty())
-            KontextZeile("${orte.count { it.art == "toilette" }} Toiletten · ${orte.count { it.art == "parkplatz" }} Parkplätze · ${orte.count { it.art == "hotel" }} Hotels · ${orte.count { it.art == "ladestation" }} E-Ladestationen im Umkreis")
+            KontextZeile("${orte.count { it.art == "toilette" }} Toiletten · ${orte.count { it.art == "parkplatz" }} Parkplätze · ${orte.count { it.art == "hotel" }} Hotels · ${orte.count { it.art == "ladestation" }} E-Ladestationen · ${orte.count { it.art == "sport" }} Sportstätten im Umkreis")
         Spacer(Modifier.height(4.dp))
 
         if (z == null) {
             LeerHinweis("Barrierefreie Orte finden",
-                "Toiletten, Parkplätze, Hotels und E-Ladestationen in der Nähe. Tippe auf den Standort-Pfeil oder gib eine Adresse ein.")
+                "Toiletten, Parkplätze, Hotels, E-Ladestationen und Sportstätten in der Nähe. Tippe auf den Standort-Pfeil oder gib eine Adresse ein.")
         } else if (zeigeKarte) {
             OsmKarte(gefiltert.map { KartenPunkt(it.lat, it.lon, it.name, it.eignung == "barrierefrei") },
                 z.first, z.second, zoom = 14.5)
@@ -129,6 +129,7 @@ private fun OrtZeile(o: BarriereOrt, zentrum: Pair<Double, Double>) {
                 "toilette" -> Icons.Filled.Wc
                 "parkplatz" -> Icons.Filled.LocalParking
                 "ladestation" -> Icons.Filled.EvStation
+                "sport" -> Icons.Filled.SportsBasketball
                 else -> Icons.Filled.Hotel
             }, o.art, tint = farbe, modifier = Modifier.size(22.dp))
         }

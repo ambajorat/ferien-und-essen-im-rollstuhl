@@ -23,6 +23,7 @@ object AppConfig {
     const val RESTAURANTS = "https://restaurants.ploetzlich-querschnitt.de/barrierefreie-restaurants.json"
     const val UNTERKUENFTE = "https://ferienhaeuser.ploetzlich-querschnitt.de/unterkuenfte.json"
     const val ORTE = "https://ferienhaeuser.ploetzlich-querschnitt.de/barrierefreie-orte.json"
+    const val SPORT = "https://ferienhaeuser.ploetzlich-querschnitt.de/barrierefreie-sport.json"
     const val WEBSITE = "https://barrierefrei-unterwegs.info"
     const val APK_URL = "https://restaurants.ploetzlich-querschnitt.de/downloads/barrierefrei-unterwegs.apk"
     const val KONTAKT = "b@jorat.de"
@@ -100,7 +101,11 @@ class Feeds(private val context: Context) {
     suspend fun orte(): List<BarriereOrt> {
         orteAlle?.let { return it }
         val f = ladeDatei(AppConfig.ORTE, "orte.json") ?: return emptyList()
-        return withContext(Dispatchers.Default) { dekodiere<BarriereOrt>(f).also { orteAlle = it } }
+        val s = ladeDatei(AppConfig.SPORT, "sport.json")   // optional (Sportstätten)
+        return withContext(Dispatchers.Default) {
+            val sport = s?.let { runCatching { dekodiere<BarriereOrt>(it) }.getOrDefault(emptyList()) } ?: emptyList()
+            (dekodiere<BarriereOrt>(f) + sport).also { orteAlle = it }
+        }
     }
 }
 

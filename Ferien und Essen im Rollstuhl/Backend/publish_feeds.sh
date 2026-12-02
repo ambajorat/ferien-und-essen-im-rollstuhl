@@ -1,6 +1,7 @@
 #!/bin/bash
 # Wöchentlicher Feed-Bau für die App „Barrierefrei unterwegs":
 #   barrierefreie-orte.json        (In der Nähe: Toiletten/Parkplätze/Hotels) → ferienhauser-Repo
+#   barrierefreie-sport.json       (In der Nähe: Sportstätten, ab App 2.4.1)   → ferienhauser-Repo
 #   barrierefreie-restaurants.json (Essen: barrierefrei getaggte Gastro)      → restaurants-Repo
 # Nacheinander (nicht parallel), damit Overpass nicht drosselt.
 set -uo pipefail
@@ -9,6 +10,8 @@ PY=/usr/bin/python3
 
 if [ "${1:-}" != "--nur-publish" ]; then
 $PY poi_export.py        --laender DE,AT,CH --cache-ttl-hours 24 --vorher webseite-repo/barrierefreie-orte.json
+$PY quellen_sport.py     --laender DE,AT,CH || echo "Sport-Zusatzquellen uebersprungen"
+$PY sport_export.py      --laender DE,AT,CH --cache-ttl-hours 24 --vorher webseite-repo/barrierefreie-sport.json --zusatz quellen-sport.json || echo "Sport uebersprungen"
 $PY quellen_export.py --laender DE,AT,CH || echo "Zusatzquellen uebersprungen"
 $PY restaurant_export.py --laender DE,AT,CH --cache-ttl-hours 24 --vorher restaurants-repo/barrierefreie-restaurants.json --zusatz quellen-restaurants.json
 fi
@@ -34,4 +37,7 @@ veroeffentliche() {  # datei repo commitmsg
 }
 
 veroeffentliche barrierefreie-orte.json        webseite-repo    "barrierefreie-orte.json: wöchentlicher Feed-Lauf"
+veroeffentliche barrierefreie-sport.json       webseite-repo    "barrierefreie-sport.json: wöchentlicher Feed-Lauf"
+# Connector-Datenbank mit denselben Sportdaten versorgen (eigener Pfad, ohne sudo)
+[ -s barrierefreie-sport.json ] && $PY "$HOME/mcp-server/import_sport.py" barrierefreie-sport.json || echo "Sport-Import in daten.db uebersprungen"
 veroeffentliche barrierefreie-restaurants.json restaurants-repo "barrierefreie-restaurants.json: wöchentlicher Feed-Lauf"

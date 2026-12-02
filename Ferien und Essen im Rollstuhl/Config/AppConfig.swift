@@ -11,6 +11,9 @@ enum AppConfig {
     /// „In der Nähe"-POIs (Toiletten/Parkplätze/Hotels), wöchentlich vorgebacken
     /// (Backend/poi_export.py). App lädt einmal + filtert Umkreis lokal; Overpass nur Fallback.
     nonisolated static let orteJSON = URL(string: "https://ferienhaeuser.ploetzlich-querschnitt.de/barrierefreie-orte.json")!
+    /// Sportstätten mit Rollstuhl-Angabe – EIGENE Datei (Backend/sport_export.py), damit
+    /// ältere App-Versionen mit strikt dekodierter Orte-Datei nicht an `art: sport` scheitern.
+    nonisolated static let sportJSON = URL(string: "https://ferienhaeuser.ploetzlich-querschnitt.de/barrierefreie-sport.json")!
     /// „Essen"-Restaurants (bundesweit, barrierefrei getaggt), wöchentlich vorgebacken
     /// (Backend/restaurant_export.py). App lädt einmal + filtert Umkreis lokal; Overpass
     /// nur Fallback bzw. für „auch ungeprüfte" (ungetaggte Orte fehlen im Feed).
