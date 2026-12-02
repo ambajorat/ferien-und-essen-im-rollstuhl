@@ -27,17 +27,21 @@ HIER = Path(__file__).resolve().parent
 OUT = HIER / "quellen-sport.json"
 
 # Kategorie-IDs werden zur Laufzeit aus der API ermittelt (robust gegen Umbenennungen).
+# Ganze Wortteile (getrennt durch _), damit z. B. „transport" NICHT als „sport" gilt.
 SPORT_MUSTER = re.compile(
-    r"sport|gym|fitness|swim|pool|stadium|ice_?rink|bowling|climb|boulder|tennis|"
-    r"golf|skat|riding|equestrian|martial|yoga|dance_school|billard|squash", re.I)
-# Nicht gemeint: Sportgeschäfte, Wettbüros, Physiopraxen
-SPERRE_KATEGORIE = re.compile(r"shop|store|betting|physio|massage|nutrition", re.I)
+    r"(^|_)(sport|sports|gym|fitness|swim|swimming|pool|stadium|ice_?rink|bowling|climbing|"
+    r"bouldering|tennis|golf|skating|riding|equestrian|martial_arts|yoga|squash|sports_center|"
+    r"sports_centre|sports_hall)(_|$)", re.I)
+# Nicht gemeint: Verkehr/Parken, Sportgeschäfte, Wettbüros, Physiopraxen
+SPERRE_KATEGORIE = re.compile(
+    r"transport|parking|station|stop|shop|store|betting|physio|massage|nutrition", re.I)
 
 TYP_DE = {
     "gym": "Fitnessstudio", "fitness": "Fitnessstudio", "fitness_centre": "Fitnessstudio",
     "swimming_pool": "Schwimmbad", "public_swimming_pool": "Schwimmbad", "swimming": "Schwimmbad",
     "stadium": "Stadion", "sports_centre": "Sportzentrum", "sports_hall": "Sporthalle",
-    "sport": "Sportstätte", "sports": "Sportstätte", "ice_rink": "Eisbahn",
+    "sport": "Sportstätte", "sports": "Sportstätte", "sports_center": "Sportzentrum",
+    "swimming": "Schwimmbad", "ice_rink": "Eisbahn",
     "bowling": "Bowlingbahn", "climbing": "Kletterhalle", "bouldering": "Boulderhalle",
     "tennis": "Tennisanlage", "golf": "Golfplatz", "riding": "Reitanlage",
     "equestrian": "Reitanlage", "martial_arts": "Kampfsportschule", "yoga": "Yogastudio",
@@ -81,7 +85,10 @@ def mappe(f, quelle, typen):
     else:
         return None                     # keine (positive) Aussage → wie bei OSM auslassen
 
-    typ = typen.get(p.get("category"), "Sportstätte")
+    # Nur echte Sport-Kategorien (die API liefert teils auch Unterkategorien mit)
+    if p.get("category") not in typen:
+        return None
+    typ = typen[p["category"]]
     marken = [{"text": typ, "stil": "neutral"}]
     # Rolli-WC aus Restrooms (Ort- oder Bereichsebene)
     rr = list(acc.get("restrooms") or [])
