@@ -33,6 +33,16 @@ enum BarriereArt: String, Codable, CaseIterable, Identifiable {
         case .sport: "sportscourt.fill"
         }
     }
+    /// Kurzform für die Zusammenfassungszeile („14 WCs · 29 Parkplätze · 27 E-Laden · 4 Sport").
+    var kurz: String {
+        switch self {
+        case .toilette: "WCs"
+        case .parkplatz: "Parkplätze"
+        case .hotel: "Hotels"
+        case .ladestation: "E-Laden"
+        case .sport: "Sport"
+        }
+    }
 }
 
 /// Rollstuhl-Eignung eines Ortes (aus dem OSM-`wheelchair`-Tag).
@@ -316,6 +326,7 @@ extension BarriereOrt {
     static let sportTypen: [String: String] = [
         "sports_centre": "Sportzentrum", "sports_hall": "Sporthalle", "stadium": "Stadion",
         "swimming_pool": "Schwimmbad", "fitness_centre": "Fitnessstudio", "ice_rink": "Eisbahn",
+        "water_park": "Freizeitbad",
     ]
     private static let sportartenDE: [String: String] = [
         "soccer": "Fußball", "swimming": "Schwimmen", "tennis": "Tennis", "fitness": "Fitness",
@@ -341,7 +352,11 @@ extension BarriereOrt {
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             .map { sportartenDE[$0] ?? $0.replacingOccurrences(of: "_", with: " ").capitalized }
         var eindeutig: [String] = []
-        for a in arten where !eindeutig.contains(a) { eindeutig.append(a) }
+        // Sportarten, die nur den Typ wiederholen („Fitnessstudio" + „Fitness"), weglassen
+        let redundant: [String: Set<String>] = ["Fitnessstudio": ["Fitness"], "Schwimmbad": ["Schwimmen"], "Freizeitbad": ["Schwimmen"],
+                                                "Eisbahn": ["Eislauf"], "Sportzentrum": ["Mehrzweck"],
+                                                "Sporthalle": ["Mehrzweck"]]
+        for a in arten where !eindeutig.contains(a) && !(redundant[typ]?.contains(a) ?? false) { eindeutig.append(a) }
         if !eindeutig.isEmpty {
             marken.append(Kennzeichnung(text: eindeutig.prefix(4).joined(separator: ", "), stil: .neutral))
         }

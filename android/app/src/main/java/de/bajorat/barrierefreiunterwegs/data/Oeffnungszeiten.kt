@@ -11,10 +11,18 @@ object Oeffnungszeiten {
     fun istZeitangabe(s: String) = s == "24/7" || Regex("""\d{1,2}:\d{2}""").containsMatchIn(s)
         || Regex("""^(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b""").containsMatchIn(s)
 
+    private val monate = listOf("Jan" to "Jan.", "Feb" to "Feb.", "Mar" to "März", "Apr" to "Apr.", "May" to "Mai",
+        "Jun" to "Juni", "Jul" to "Juli", "Aug" to "Aug.", "Sep" to "Sept.", "Oct" to "Okt.", "Nov" to "Nov.", "Dec" to "Dez.")
+
     fun lesbar(roh: String): String {
         val s = roh.trim()
         if (s == "24/7") return "rund um die Uhr"
         var t = s
+        // „Dec 24" → „24. Dez.", dann einzelne Monatsnamen
+        monate.forEach { (en, de) ->
+            t = t.replace(Regex("""\b$en (\d{1,2})\b"""), "$1. $de")
+            t = t.replace(Regex("""\b$en\b"""), de)
+        }
         tage.forEach { (en, de) -> t = t.replace(Regex("""\b$en\b"""), de) }
         t = t.replace(Regex("""\boff\b"""), "geschlossen").replace(Regex("""\bclosed\b"""), "geschlossen")
         t = t.replace(Regex("""(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})"""), "$1:$2–$3:$4")

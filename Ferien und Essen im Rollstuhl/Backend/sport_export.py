@@ -36,6 +36,7 @@ LEISURE = {
     "swimming_pool": "Schwimmbad",
     "fitness_centre": "Fitnessstudio",
     "ice_rink": "Eisbahn",
+    "water_park": "Freizeitbad",
 }
 SPORT_DE = {
     "soccer": "Fußball", "swimming": "Schwimmen", "tennis": "Tennis", "fitness": "Fitness",
@@ -76,12 +77,48 @@ def _fetch_tile(s, w, n, o, server_reihe=None):
 pe._fetch_tile = _fetch_tile   # overpass() ruft die Modul-Funktion → unsere Abfrage
 
 
-def _sportarten(tags):
+ISO_AREA = {"DE": "DE", "AT": "AT", "CH": "CH"}
+
+
+def land_abfrage(iso, timeout=600):
+    """EINE Abfrage pro Land statt ~80 Kacheln: exakte leisure=Wert-Filter nutzen den
+    Tag-Index von Overpass und sind dadurch sehr schnell (Sportstätten mit Rollstuhl-
+    Angabe sind wenige tausend Objekte). Gibt None zurück, wenn alle Server scheitern –
+    dann übernimmt die Kachel-Variante."""
+    teile = "".join(f'nwr["leisure"="{l}"]["wheelchair"](area.a);' for l in LEISURE)
+    query = (f'[out:json][timeout:{timeout}];'
+             f'area["ISO3166-1"="{ISO_AREA[iso]}"][admin_level=2]->.a;'
+             f'({teile});out center tags;')
+    body = ("data=" + urllib.parse.quote(query)).encode()
+    for url in pe.SERVER:
+        try:
+            t0 = time.time()
+            req = urllib.request.Request(url, data=body, headers={"User-Agent": pe.UA})
+            with urllib.request.urlopen(req, timeout=timeout + 30) as resp:
+                daten = json.load(resp)
+            if daten.get("remark") and "runtime error" in daten["remark"]:
+                raise RuntimeError(daten["remark"][:120])
+            els = daten.get("elements", [])
+            print(f"   {iso}: {len(els)} Objekte in einer Abfrage ({time.time() - t0:.0f} s, {url.split('/')[2]})",
+                  flush=True)
+            return els
+        except Exception as e:
+            print(f"   {iso}: Landesabfrage über {url.split('/')[2]} fehlgeschlagen: {e}", flush=True)
+            time.sleep(3)
+    return None
+
+
+# Sportarten, die nur den Typ wiederholen („Fitnessstudio" + „Fitness") – nicht doppelt zeigen
+REDUNDANT = {"Fitnessstudio": {"Fitness"}, "Schwimmbad": {"Schwimmen", "Wassersport"}, "Freizeitbad": {"Schwimmen", "Wassersport"},
+             "Eisbahn": {"Eislauf"}, "Sportzentrum": {"Mehrzweck"}, "Sporthalle": {"Mehrzweck"}}
+
+
+def _sportarten(tags, typ=""):
     roh = [x.strip() for x in (tags.get("sport") or "").split(";") if x.strip()]
     namen = []
     for s in roh:
         n = SPORT_DE.get(s, s.replace("_", " ").capitalize())
-        if n not in namen:
+        if n not in namen and n not in REDUNDANT.get(typ, ()):
             namen.append(n)
     return namen[:4]
 
@@ -111,7 +148,7 @@ def sport_ort(el):
         return None
 
     marken = [{"text": typ, "stil": "neutral"}]
-    sp = _sportarten(tags)
+    sp = _sportarten(tags, typ)
     if sp:
         marken.append({"text": ", ".join(sp), "stil": "neutral"})
     wc = tags.get("toilets:wheelchair") or tags.get("wheelchair:toilets")
@@ -185,14 +222,29 @@ def main():
     ap.add_argument("--no-cache", action="store_true")
     ap.add_argument("--cache-ttl-hours", type=float, default=pe.CACHE_TTL_H)
     ap.add_argument("--vorher", help="zuletzt publizierter Feed: füllt Kacheln ohne jeden Stand auf")
+    ap.add_argument("--quelle", choices=["auszug", "overpass"], default="auszug",
+                    help="auszug = Geofabrik + osmium (Standard), overpass = öffentliche Overpass-Server")
     ap.add_argument("--zusatz", help="quellen-sport.json (accessibility.cloud) einmischen, Dubletten gegen OSM raus")
     args = ap.parse_args()
     laender = [x.strip().upper() for x in args.laender.split(",") if x.strip()]
 
     orte, gesehen = [], set()
     for iso in laender:
-        print(f"→ {iso}: frage Overpass (Sport) …", flush=True)
-        for el in pe.overpass(iso, args.cell_grad, not args.no_cache, args.cache_ttl_hours):
+        print(f"→ {iso}: Sportstätten …", flush=True)
+        els = None
+        if args.quelle == "auszug":
+            try:
+                import osm_auszug
+                arten = ",".join(LEISURE)
+                els = osm_auszug.elemente(iso, [f"nwr/leisure={arten}"])
+            except Exception as e:
+                print(f"   {iso}: Auszug nicht nutzbar ({e}) – versuche Overpass", flush=True)
+        if els is None:
+            els = land_abfrage(iso)
+        if els is None:
+            print(f"   {iso}: weiter mit Kacheln …", flush=True)
+            els = pe.overpass(iso, args.cell_grad, not args.no_cache, args.cache_ttl_hours)
+        for el in els:
             o = sport_ort(el)
             if o and o["id"] not in gesehen:
                 gesehen.add(o["id"])

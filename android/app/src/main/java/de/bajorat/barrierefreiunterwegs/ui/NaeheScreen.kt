@@ -1,6 +1,8 @@
 package de.bajorat.barrierefreiunterwegs.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -38,6 +40,7 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
     var radius by rememberSaveable { mutableIntStateOf(5000) }
     var zeigeKarte by rememberSaveable { mutableStateOf(false) }
     var orte by remember { mutableStateOf<List<BarriereOrt>>(emptyList()) }
+    var detail by remember { mutableStateOf<BarriereOrt?>(null) }   // Sportstätte: Detailseite
     val suchtext = if (eingabe == adresse) "" else eingabe
 
     suspend fun laden(um: Pair<Double, Double>) {
@@ -94,7 +97,7 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
         if (suchtext.isNotBlank())
             KontextZeile("„${suchtext.trim()}“ · ${gefiltert.size} Treffer", "Als Ort suchen") { alsOrtSuchen() }
         else if (orte.isNotEmpty())
-            KontextZeile("${orte.count { it.art == "toilette" }} Toiletten · ${orte.count { it.art == "parkplatz" }} Parkplätze · ${orte.count { it.art == "hotel" }} Hotels · ${orte.count { it.art == "ladestation" }} E-Ladestationen · ${orte.count { it.art == "sport" }} Sportstätten im Umkreis")
+            KontextZeile(zusammenfassung(orte, art) + " im Umkreis")
         Spacer(Modifier.height(4.dp))
 
         if (z == null) {
@@ -106,7 +109,7 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
         } else {
             LazyColumn {
                 items(gefiltert, key = { it.id }) { o ->
-                    OrtZeile(o, z)
+                    OrtZeile(o, z, onOpen = if (o.art == "sport") ({ detail = o }) else null)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 if (gefiltert.isEmpty()) item {
@@ -118,11 +121,23 @@ fun NaeheScreen(feeds: Feeds, onStandortAnfordern: suspend () -> Pair<Double, Do
     }
 }
 
+/** Gewählte Art ausgeschrieben, sonst Kurzformen (sonst wird die Zeile abgeschnitten). */
+private fun zusammenfassung(orte: List<BarriereOrt>, art: String): String {
+    val lang = mapOf("toilette" to "Toiletten", "parkplatz" to "Parkplätze", "hotel" to "Hotels",
+        "ladestation" to "E-Ladestationen", "sport" to "Sportstätten")
+    val kurz = listOf("toilette" to "WCs", "parkplatz" to "Parkplätze", "hotel" to "Hotels",
+        "ladestation" to "E-Laden", "sport" to "Sport")
+    if (art != "alle") return "${orte.count { it.art == art }} ${lang[art] ?: art}"
+    return kurz.mapNotNull { (a, name) -> orte.count { it.art == a }.takeIf { it > 0 }?.let { "$it $name" } }
+        .joinToString(" · ")
+}
+
 @Composable
-private fun OrtZeile(o: BarriereOrt, zentrum: Pair<Double, Double>) {
+private fun OrtZeile(o: BarriereOrt, zentrum: Pair<Double, Double>, onOpen: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val farbe = when (o.eignung) { "barrierefrei" -> Gruen; "eingeschraenkt" -> Orange; else -> Grau }
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(38.dp).background(farbe.copy(alpha = .15f), CircleShape), Alignment.Center) {
             Icon(when (o.art) {
@@ -150,7 +165,10 @@ private fun OrtZeile(o: BarriereOrt, zentrum: Pair<Double, Double>) {
                 Text(o.details.joinToString(" · ") { if (Oeffnungszeiten.istZeitangabe(it)) Oeffnungszeiten.lesbar(it) else it },
                     fontSize = 12.sp, maxLines = 2, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        IconButton(onClick = { Standort.route(ctx, o.lat, o.lon, o.name) }) {
+        if (onOpen != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Details zu ${o.name}",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else IconButton(onClick = { Standort.route(ctx, o.lat, o.lon, o.name) }) {
             Icon(Icons.AutoMirrored.Filled.DirectionsWalk, "Route zu ${o.name}", tint = appAkzent())
         }
     }

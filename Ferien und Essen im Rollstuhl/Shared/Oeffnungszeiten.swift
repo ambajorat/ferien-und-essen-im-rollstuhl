@@ -17,10 +17,20 @@ enum Oeffnungszeiten {
         ("Mo", "Mo"), ("Tu", "Di"), ("We", "Mi"), ("Th", "Do"), ("Fr", "Fr"), ("Sa", "Sa"), ("Su", "So"), ("PH", "Feiertag"),
     ]
 
+    private static let monate: [(String, String)] = [
+        ("Jan", "Jan."), ("Feb", "Feb."), ("Mar", "März"), ("Apr", "Apr."), ("May", "Mai"), ("Jun", "Juni"),
+        ("Jul", "Juli"), ("Aug", "Aug."), ("Sep", "Sept."), ("Oct", "Okt."), ("Nov", "Nov."), ("Dec", "Dez."),
+    ]
+
     static func lesbar(_ roh: String) -> String {
         let s = roh.trimmingCharacters(in: .whitespaces)
         if s == "24/7" { return "rund um die Uhr" }
         var t = s
+        // „Dec 24" → „24. Dez.", dann einzelne Monatsnamen („Dec" → „Dez.")
+        for (en, de) in monate {
+            t = t.replacingOccurrences(of: #"\b\#(en) (\d{1,2})\b"#, with: "$1. \(de)", options: .regularExpression)
+            t = t.replacingOccurrences(of: #"\b\#(en)\b"#, with: de, options: .regularExpression)
+        }
         for (en, de) in tage {
             t = t.replacingOccurrences(of: #"\b\#(en)\b"#, with: de, options: .regularExpression)
         }
