@@ -369,6 +369,10 @@ struct FerienhaeuserView: View {
                 if let koord = u.koordinate {
                     Annotation(u.titel, coordinate: koord) {
                         NavigationLink(value: u) { ScoreBadge(score: u.score) }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(verbatim: u.titel))
+                            .accessibilityValue(Text(verbatim: u.score.map { "Bewertung \($0) von 10" } ?? "keine Bewertung"))
+                            .accessibilityAddTraits(.isButton)
                     }
                 }
             }
@@ -404,7 +408,7 @@ struct FerienhaeuserView: View {
             latitudeDelta: min(120, max(0.002, region.span.latitudeDelta * faktor)),
             longitudeDelta: min(120, max(0.002, region.span.longitudeDelta * faktor)))
         kartenRegion = region
-        withAnimation(.easeInOut(duration: 0.25)) { kamera = .region(region) }
+        withAnimation(sanft(.easeInOut(duration: 0.25))) { kamera = .region(region) }
     }
 }
 

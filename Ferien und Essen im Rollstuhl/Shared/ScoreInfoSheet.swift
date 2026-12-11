@@ -28,13 +28,13 @@ struct ScoreInfoSheet: View {
                         Text("keine Bewertung – zu wenig Infos")
                     }
                 }
-                Section("Der kleine Punkt neben jedem Eintrag") {
+                Section("Das kleine Zeichen neben jedem Eintrag") {
                     HStack(spacing: 12) {
-                        Circle().fill(.green).frame(width: 12)
+                        WCPunkt(.gut).accessibilityHidden(true)
                         Text("Toilette barrierefrei oder eingeschränkt nutzbar")
                     }
                     HStack(spacing: 12) {
-                        Circle().fill(.red).frame(width: 12)
+                        WCPunkt(.schlecht).accessibilityHidden(true)
                         Text("Toilette nicht erreichbar oder unbekannt")
                     }
                 }

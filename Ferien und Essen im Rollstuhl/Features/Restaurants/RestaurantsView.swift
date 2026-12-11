@@ -578,9 +578,7 @@ struct RestaurantsView: View {
                         Image(systemName: "heart.fill").foregroundStyle(.red).font(.caption)
                             .accessibilityLabel("Auf der Merkliste")
                     }
-                    Circle().fill(r.score == nil ? .gray : (r.istGruen ? .green : .red)).frame(width: 10)
-                        .accessibilityLabel(r.score == nil ? "Barrierefreiheit unbekannt"
-                            : (r.istGruen ? "Toilette barrierefrei oder eingeschränkt" : "Toilette nicht erreichbar oder unbekannt"))
+                    WCPunkt(score: r.score, istGruen: r.istGruen)
                 }
                 .padding(.vertical, Theme.Abstand.xs + 2)
             }
@@ -598,9 +596,16 @@ struct RestaurantsView: View {
                     NavigationLink(value: r) {
                         ScoreBadge(score: r.score)
                             .overlay(alignment: .bottomTrailing) {
-                                Circle().fill(r.istGruen ? .green : .red).frame(width: 10)
+                                WCPunkt(r.istGruen ? .gut : .schlecht)
                             }
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: r.name))
+                    .accessibilityValue(Text(verbatim: [
+                        r.score.map { "Bewertung \($0.formatted(.number.precision(.fractionLength(0...1)))) von 10" } ?? "keine Bewertung",
+                        WCPunkt(r.istGruen ? .gut : .schlecht).text
+                    ].joined(separator: ", ")))
+                    .accessibilityAddTraits(.isButton)
                 }
             }
             UserAnnotation()
@@ -626,6 +631,6 @@ struct RestaurantsView: View {
             latitudeDelta: min(120, max(0.002, region.span.latitudeDelta * faktor)),
             longitudeDelta: min(120, max(0.002, region.span.longitudeDelta * faktor)))
         kartenRegion = region
-        withAnimation(.easeInOut(duration: 0.25)) { model.kamera = .region(region) }
+        withAnimation(sanft(.easeInOut(duration: 0.25))) { model.kamera = .region(region) }
     }
 }

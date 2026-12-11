@@ -13,6 +13,7 @@ struct FilterChipLabel: View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
                 .font(.footnote.weight(.semibold))
+                .accessibilityHidden(!text.isEmpty)
             if !text.isEmpty {   // leer = reiner Icon-Chip (platzsparend)
                 Text(text)
                     .font(.subheadline.weight(.semibold))
@@ -22,6 +23,7 @@ struct FilterChipLabel: View {
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.bold))
                     .opacity(0.6)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 12)
@@ -69,6 +71,8 @@ struct FilterToggleChip: View {
             FilterChipLabel(symbol: an ? "checkmark" : symbol, text: text, aktiv: an)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(text)
+        .accessibilityAddTraits(an ? .isSelected : [])
     }
 }
 

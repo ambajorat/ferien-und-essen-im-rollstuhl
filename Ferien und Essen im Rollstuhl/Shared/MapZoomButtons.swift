@@ -7,9 +7,9 @@ struct MapZoomButtons: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            knopf("plus", aktion: zoomIn)
+            knopf("plus", "Hineinzoomen", aktion: zoomIn)
             Divider().frame(width: 44)
-            knopf("minus", aktion: zoomOut)
+            knopf("minus", "Herauszoomen", aktion: zoomOut)
         }
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
@@ -19,7 +19,7 @@ struct MapZoomButtons: View {
         .padding(10)
     }
 
-    private func knopf(_ symbol: String, aktion: @escaping () -> Void) -> some View {
+    private func knopf(_ symbol: String, _ label: String, aktion: @escaping () -> Void) -> some View {
         Button(action: aktion) {
             Image(systemName: symbol)
                 .font(.headline.weight(.semibold))
@@ -28,5 +28,6 @@ struct MapZoomButtons: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
+        .accessibilityLabel(label)
     }
 }

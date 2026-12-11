@@ -250,6 +250,8 @@ struct NaeheView: View {
                             text: text, aktiv: model.artFilter == art)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(text)
+        .accessibilityAddTraits(model.artFilter == art ? .isSelected : [])
     }
 
     /// Absenden: Treffen geladene Orte auf den Text (Name/Details), bleibt die
@@ -339,7 +341,7 @@ struct NaeheView: View {
             latitudeDelta: min(120, max(0.002, region.span.latitudeDelta * faktor)),
             longitudeDelta: min(120, max(0.002, region.span.longitudeDelta * faktor)))
         kartenRegion = region
-        withAnimation(.easeInOut(duration: 0.25)) { model.kamera = .region(region) }
+        withAnimation(sanft(.easeInOut(duration: 0.25))) { model.kamera = .region(region) }
     }
 }
 
@@ -468,6 +470,8 @@ private struct BarriereMarker: View {
                 if let oeffneDetail { oeffneDetail() } else { AppleKarten.oeffnen(ort) }
             }
             .accessibilityLabel("\(ort.art.label): \(ort.name), \(ort.eignung.label)")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(oeffneDetail != nil ? "Öffnet Details" : "Öffnet die Route in Apple Karten")
     }
     private var farbe: Color {
         if ort.eignung == .eingeschraenkt { return .orange }

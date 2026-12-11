@@ -221,8 +221,10 @@ struct BahnhofDetailView: View {
                 let farbe: Color = defekt ? .red
                                           : (sbbOhne || fastaOK) ? .green
                                                                  : .gray
-                Marker(lift.description ?? "Aufzug",
-                       systemImage: "arrow.up.arrow.down",
+                // Zustand auch über Symbol und Titel, nicht nur über die Farbe
+                Marker((lift.description ?? "Aufzug") + (defekt ? " – defekt" : ""),
+                       systemImage: defekt ? "exclamationmark.triangle.fill"
+                                    : (sbbOhne || fastaOK) ? "arrow.up.arrow.down" : "questionmark",
                        coordinate: CLLocationCoordinate2D(latitude: lift.lat!,
                                                           longitude: lift.lon!))
                 .tint(farbe)

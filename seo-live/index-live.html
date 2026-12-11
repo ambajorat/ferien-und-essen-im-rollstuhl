@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barrierefrei unterwegs – Essen, Ferien, Orte und Aufzüge im Rollstuhl</title>
+<meta name="description" content="Die App und die offenen Daten für unterwegs im Rollstuhl: 84.000 Restaurants, 4.400 eingeordnete Ferienunterkünfte, 214.000 Toiletten, Parkplätze und E-Ladestationen, Live-Status von Bahnhofs-Aufzügen in Deutschland und ab Version 2.3 auch in der Schweiz (SBB SIRI-SX), dazu die offizielle Rollstuhl-Zugänglichkeit CH und Aufzugsstandorte in Wien und Österreich. Ohne Konto, ohne Tracking.">
+<meta property="og:title" content="Barrierefrei unterwegs">
+<meta property="og:description" content="Essen, Ferien, Orte und E-Ladestationen in der Nähe, Bahnhofs-Aufzüge – eine App, offene Daten, ein KI-Connector. Neu in 2.3: Live-Aufzugsstörungen für Schweizer Bahnhöfe (SBB SIRI-SX) direkt in Karte und Detailansicht.">
+<meta property="og:url" content="https://barrierefrei-unterwegs.info/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://barrierefrei-unterwegs.info/img/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="64x64" href="/img/icon-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="canonical" href="https://barrierefrei-unterwegs.info/">
+<link rel="stylesheet" href="/css/site.css?v=50c8fb5e">
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt springen</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="marke" href="/"><img src="/img/icon-64.png" alt="" width="64" height="64">Barrierefrei unterwegs</a>
+    <nav class="haupt" aria-label="Seitennavigation">
+      <a href="#app">App</a>
+      <a href="#bereiche">Funktionen</a>
+      <a href="/essen/">Essen</a>
+      <a href="/ferien/">Ferien</a>
+      <a href="/aufzuege/">Aufzüge</a>
+      <a href="/parkplaetze/">Parkplätze</a>
+      <a href="/toiletten/">Toiletten</a>
+      <a href="/ladestationen/">E-Laden</a>
+      <a href="/sport/">Sport</a>
+      <a href="#connector">MCP</a>
+      <a href="#entwickler">API</a>
+      <a href="#warum">Über mich</a>
+      <a href="#mitmachen">Mitmachen</a>
+    </nav>
+  </div>
+</header>
+
+<main id="inhalt">
+  <div class="wrap">
+
+    <section class="hero" id="app">
+      <h1>Wo kann ich im Rollstuhl essen, schlafen, aufs Klo – und funktioniert am Bahnhof der Aufzug?</h1>
+      <p class="lead">Eine App für diese vier Fragen. Essen, Ferien, Orte und über 68.000 E-Ladestationen in Deutschland, Österreich und der Schweiz. Aufzüge mit Live-Status in Deutschland und – neu in 2.3 – auch in der Schweiz (SBB SIRI-SX). Standorte zusätzlich für Wien und Österreich. Ohne Konto, ohne Tracking, auch offline.</p>
+      <div class="laden">
+        <a class="badge" href="https://apps.apple.com/de/app/barrierefrei-unterwegs/id6799751232"><img src="/img/app-store-badge-de.svg" alt="Laden im App Store" width="156" height="52" style="height:3.25rem;width:auto"></a>
+        <a class="knopf rand" href="/downloads/barrierefrei-unterwegs.apk">Android-APK laden</a>
+      </div>
+      <p class="klein">Android gibt es als Direktdownload, nicht im Play Store. Beim ersten Öffnen fragt das Gerät, ob es die App installieren darf.</p>
+      <div class="screens" aria-label="Screenshots der App">
+        <figure><a href="/img/screen-essen-2.webp"><img src="/img/screen-essen-2.webp" width="600" height="1090" alt="App-Ansicht Essen: Restaurants in Pinneberg mit Punkten von 1 bis 10, Entfernung und Geöffnet-Anzeige" loading="lazy"></a><figcaption>Essen</figcaption></figure>
+        <figure><a href="/img/screen-ferien-2.webp"><img src="/img/screen-ferien-2.webp" width="600" height="1090" alt="App-Ansicht Ferien: Unterkunftsliste mit geöffnetem Filter – nur rollstuhlgeeignete, Haustier erlaubt, Mindestpunkte" loading="lazy"></a><figcaption>Ferien</figcaption></figure>
+        <figure><a href="/img/screen-naehe-2.webp"><img src="/img/screen-naehe-2.webp" width="600" height="1090" alt="App-Ansicht In der Nähe: Parkplätze, Toiletten und E-Ladestationen in Pinneberg mit Umkreisauswahl" loading="lazy"></a><figcaption>In der Nähe</figcaption></figure>
+        <figure><a href="/img/screen-aufzuege-2.webp"><img src="/img/screen-aufzuege-2.webp" width="600" height="1090" alt="App-Ansicht Aufzüge: Bahnhöfe rund um Pinneberg, jeweils mit Status alle OK" loading="lazy"></a><figcaption>Aufzüge</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="neu" class="neu">
+      <h2>Neu in Version 2.3: Live-Aufzugsstörungen für die Schweiz</h2>
+      <p class="unter">Auf denselben Bahnhofs-Karten, die bisher nur für Deutschland Live-Status hatten.</p>
+      <p>Aktive Aufzugsstörungen an Schweizer Bahnhöfen erscheinen jetzt direkt in der Bahnhof-Detailansicht – Standort, betroffener Aufzug, mehrsprachiger Fahrgast-Text, geplantes Ende und die Empfehlung der SBB (Contact Center Handicap). Auf der Karte wird der defekte Aufzug rot markiert, der „defekt"-Zähler in der Übersicht stimmt.</p>
+      <p>Quelle ist der offizielle SBB-Feed <strong>SIRI-SX</strong> über <code>opentransportdata.swiss</code>, alle 5 Minuten frisch. Der Match auf den konkreten OpenStreetMap-Aufzug läuft über die Node-ID – deterministisch, kein Namensraten.</p>
+      <p class="klein">Damit ist der Live-Layer für DACH komplett: Deutschland via DB FaSta, BVG, HVV, KVB, MVG, VGF, BOGESTRA und brokenlifts.org – Schweiz neu über SBB SIRI-SX. Statische BehiG-Rollstuhl-Zugänglichkeit und Siri-Sprachbefehle aus 2.2 bleiben unverändert erhalten.</p>
+    </section>
+
+    <section id="bereiche">
+      <h2>Vier Dinge, die die App kann</h2>
+      <p class="unter">Jeder Bereich ist auch ohne App im Browser nutzbar – dieselben Daten, dieselbe Bewertung.</p>
+      <ul class="bereiche">
+        <li>
+          <h3>Essen</h3>
+          <div>
+            <p>Restaurants und Cafés mit stufenlosem Zugang, Platz zwischen den Tischen und einem WC, das den Namen verdient. Bewertet auf einer Skala von 1 bis 10 – ab 6 gilt ein Ort als geeignet.</p>
+            <p class="zahl">84.000 Restaurants in DACH, 42.000 davon mit Öffnungszeiten und „Jetzt geöffnet“. Hamburg selbst getestet.</p>
+            <a href="https://essen.barrierefrei-unterwegs.info/">Im Browser suchen</a>
+            <p class="stadtseiten">Stadtseiten: <a href="/essen/hamburg/">Hamburg</a> · <a href="/essen/berlin/">Berlin</a> · <a href="/essen/muenchen/">München</a> · <a href="/essen/koeln/">Köln</a> · <a href="/essen/wien/">Wien</a> · <a href="/essen/zuerich/">Zürich</a> · <a href="/essen/">alle Städte →</a></p>
+          </div>
+        </li>
+        <li>
+          <h3>Ferien</h3>
+          <div>
+            <p>Ferienhäuser, Wohnungen und Hotels, bei denen die Angaben zur Barrierefreiheit über eine bloße Portal-Checkbox hinausgehen. Die Einträge werden aus zehn Portalen gesammelt, eingeordnet und mit Fahrzeit, Schlafzimmern und Haustier-Regel versehen – eine Vorauswahl, die die Nachfrage beim Vermieter nicht ersetzt. Ein Teil ist selbst besucht.</p>
+            <p class="zahl">4.400 Unterkünfte, wöchentlich neu gesammelt und eingeordnet.</p>
+            <a href="https://ferien.barrierefrei-unterwegs.info/">Im Browser suchen</a>
+            <p class="stadtseiten">Regionen: <a href="/ferien/ostsee/">Ostsee</a> · <a href="/ferien/nordsee/">Nordsee</a> · <a href="/ferien/bayern/">Bayern</a> · <a href="/ferien/allgaeu/">Allgäu</a> · <a href="/ferien/schwarzwald/">Schwarzwald</a> · <a href="/ferien/">alle Regionen →</a></p>
+          </div>
+        </li>
+        <li>
+          <h3>In der Nähe</h3>
+          <div>
+            <p>Barrierefreie Toiletten, Behindertenparkplätze, Hotels und E-Ladestationen rund um den eigenen Standort. Die Frage „Wo ist das nächste WC?“ braucht eine Antwort in unter zehn Sekunden. Per Sprachbefehl oder Widget noch schneller.</p>
+            <p class="zahl">214.000 Orte aus OpenStreetMap und accessibility.cloud.</p>
+            <p class="stadtseiten">Parkplätze: <a href="/parkplaetze/hamburg/">Hamburg</a> · <a href="/parkplaetze/berlin/">Berlin</a> · <a href="/parkplaetze/muenchen/">München</a> · <a href="/parkplaetze/">alle Städte →</a></p>
+            <p class="stadtseiten">Toiletten: <a href="/toiletten/hamburg/">Hamburg</a> · <a href="/toiletten/berlin/">Berlin</a> · <a href="/toiletten/muenchen/">München</a> · <a href="/toiletten/">alle Städte →</a></p>
+            <p class="stadtseiten" id="ladestationen">E-Ladestationen: 68.650 Standorte in DACH – mit Schwerbehindertenausweis (aG, Bl, H) darfst du in Deutschland auch dort parken.</p>
+          </div>
+        </li>
+        <li>
+          <h3>Aufzüge</h3>
+          <div>
+            <p>Live-Status der Aufzüge an Bahnhöfen in Deutschland (DB bundesweit sowie BVG Berlin, HVV Hamburg, KVB Köln, MVG München, VGF Frankfurt, BOGESTRA Bochum) und – neu in 2.3 – in der Schweiz (SBB SIRI-SX: Standort, Fahrgast-Text, Dauer, Empfehlung). Zusätzlich für die Schweiz die offizielle BehiG-Rollstuhl-Zugänglichkeit pro Bahnhof (autonom / mit Assistenz / nicht barrierefrei) und Aufzugsstandorte aus OpenStreetMap. Für Wien und Österreich Standorte ohne Live-Status – graues Fragezeichen statt grüner Haken, wenn wir es nicht wissen.</p>
+            <p class="zahl">Über 3.000 Anlagen, alle fünf Minuten abgefragt.</p>
+            <a href="https://aufzuege.barrierefrei-unterwegs.info/">Aufzugsstatus abfragen</a>
+            <p class="stadtseiten">Bahnhöfe: <a href="/aufzuege/hamburg-hbf/">Hamburg</a> · <a href="/aufzuege/muenchen-hbf/">München</a> · <a href="/aufzuege/koeln-hbf/">Köln</a> · <a href="/aufzuege/nuernberg-hbf/">Nürnberg</a> · <a href="/aufzuege/dortmund-hbf/">Dortmund</a> · <a href="/aufzuege/">alle Bahnhöfe →</a></p>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section id="connector">
+      <h2>Für Claude &amp; Co.: der Connector</h2>
+      <p class="unter">Dieselben Daten lassen sich in natürlicher Sprache abfragen. Der Connector ist ein öffentlicher MCP-Server, den jeder in Claude (oder einem anderen MCP-fähigen Assistenten) hinzufügen kann.</p>
+      <code class="endpoint">https://mcp.barrierefrei-unterwegs.info/mcp</code>
+      <p>In Claude: Einstellungen → Connectors → „Eigenen Connector hinzufügen“ → diese URL eintragen. Es braucht keinen Schlüssel und kein Konto.</p>
+      <div class="tools">
+        <div>
+          <h3>Orte</h3>
+          <ul>
+            <li>suche_restaurants</li>
+            <li>suche_unterkuenfte</li>
+            <li>suche_orte</li>
+            <li>naechste_toilette</li>
+            <li>details</li>
+            <li>statistik</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Aufzüge an Bahnhöfen</h3>
+          <ul>
+            <li>aufzug_status</li>
+            <li>defekte_aufzuege</li>
+            <li>bahnhof_suche</li>
+            <li>stoerungshistorie</li>
+            <li>problemaufzuege</li>
+          </ul>
+        </div>
+      </div>
+      <details>
+        <summary>Beispiel: so sieht das im Gespräch aus</summary>
+        <ul class="dialog">
+          <li class="frage">Ich fahre morgen von Pinneberg nach Hamburg Hauptbahnhof. Funktionieren dort die Aufzüge zur S-Bahn?</li>
+          <li class="antwort">Hamburg Hbf hat aktuell 2 von 14 Aufzügen gestört, beide am Gleis 3/4 (seit gestern 16:20). Die Aufzüge zur S-Bahn (Gleise 1–4 Nord, Wandelhalle) laufen. Soll ich ein rollstuhlgerechtes Café in Bahnhofsnähe suchen?</li>
+        </ul>
+      </details>
+      <p><a href="https://mcp.barrierefrei-unterwegs.info/connector">Ausführliche Anleitung und alle Tools</a></p>
+    </section>
+
+    <section id="entwickler">
+      <h2>Für Entwickler</h2>
+      <p class="unter">Die Aufzugsdaten gibt es als offene REST-API, und der Code der Apps liegt offen auf GitHub. Nutzung frei, Nennung erwünscht.</p>
+      <dl class="dev">
+        <dt>Dokumentation</dt><dd><a href="https://aufzuege.barrierefrei-unterwegs.info/api/">aufzuege.barrierefrei-unterwegs.info/api/</a></dd>
+        <dt>OpenAPI</dt><dd><a href="https://aufzuege.barrierefrei-unterwegs.info/docs">/docs</a> · <a href="https://aufzuege.barrierefrei-unterwegs.info/redoc">/redoc</a></dd>
+        <dt>Beispiel Aufzüge</dt><dd><code>GET /stations/search?q=Altona</code></dd>
+        <dt>Neu: Schweiz BehiG</dt><dd><code>GET /stations/access?name=Zürich%20HB</code> – liefert <code>level</code> (autonom / mit_assistenz / nicht_barrierefrei), Kantenzahl und Gültigkeit.</dd>
+        <dt>API-Code</dt><dd><a href="https://github.com/ambajorat/aufzugsstatus-api">github.com/ambajorat/aufzugsstatus-api</a></dd>
+        <dt>App-Code</dt><dd>iPhone- und Android-App auf <a href="https://github.com/ambajorat">github.com/ambajorat</a> – lesen, nachbauen, nichtkommerziell nutzen.</dd>
+        <dt>Lizenz</dt><dd>Aggregation CC BY 4.0. Rohdaten: DB FaSta, brokenlifts.org, HVV, BVG, KVB, MVG, VGF, BOGESTRA, üstra, VAG, SSB, SBB (BehiG-Bestandsaufnahme via opentransportdata.swiss) sowie Stadt Wien Open Data und OpenStreetMap – jeweils unter den Bedingungen der Quelle.</dd>
+        <dt>Fair Use</dt><dd>Nur GET, keine Authentifizierung. Bitte nicht häufiger als alle fünf Minuten pollen – öfter ändern sich die Daten nicht.</dd>
+      </dl>
+    </section>
+
+    <section id="warum" class="warum">
+      <div class="kopf">
+        <img src="/img/andre.jpg" width="600" height="800" alt="André Bajorat im orangen Rollstuhl im Publikum einer Konferenz, lächelnd, Smartphone in der Hand" loading="lazy">
+        <div>
+          <h2>Über mich</h2>
+          <p class="unter" style="margin:0">André M. Bajorat · <a href="https://www.linkedin.com/in/ambajorat/">LinkedIn</a> · <a href="https://ploetzlich-querschnitt.de/">ploetzlich-querschnitt.de</a></p>
+        </div>
+      </div>
+      <p>Im Frühjahr 2024 habe ich einen plötzlichen Herztod nach einer Wanderung im Harz durch den Einsatz meiner Frau und fantastischen Freunden überlebt. Das Ereignis hat mich verändert und ich habe mein Verhalten und meine Prioritäten im Leben angepasst. Seit Sommer 2025 bin ich mindestens vorübergehend querschnittgelähmt und finde seitdem neue Möglichkeiten der Freizeitbeschäftigung und denke viel darüber nach, warum ich diese Ereignisse vielleicht anders verarbeite als andere. Wobei ich mich nicht vergleichen möchte.</p>
+      <p>Mein Name ist André M. Bajorat. Ich bin 1971 in Wuppertal geboren, in Remscheid im Bergischen Land aufgewachsen und habe ab 1993 das wirkliche Leben in Köln lieben gelernt.</p>
+      <p>Seit 1990 sind meine heutige Frau und ich ein Paar und gemeinsam haben wir zwei nahezu erwachsene Kinder.</p>
+      <p>Wir leben und wirken seit Ende der 90er im Großraum Hamburg und waren zwischendurch für zwei Jahre in Berlin.</p>
+      <p>Beruflich bin ich ein Studienabbrecher, der zu richtigen Zeitpunkten ein paar Mal an der richtigen Stelle war. Dadurch konnte ich etwas machen, was andere eine Karriere nennen, mir aber nie wichtig war. Heute arbeite ich in Teilzeit für den größten deutschen Asset-Manager und betreibe mit Freundinnen und Freunden die Fintech Plattform paymentandbanking.com, wo ich regelmäßig als Podcast Host zu hören und auf Bühnen zu sehen bin. Mein Leben war immer sehr aktiv – privat wie beruflich und ich habe immer versucht, alles bestmöglich zu kombinieren.</p>
+      <p>Im Februar habe ich im Hopepunk <a href="https://ploetzlich-querschnitt.de/2026/02/01/homepunk-podcast-mit-mayte/">Podcast</a> mit Mayte die Geschichte erzählt und im März mein <a href="https://ploetzlich-querschnitt.de/2026/03/23/das-buch-in-papier-fuehlt-sich-gut-an/">Buch</a> zu den letzten zwei Jahren veröffentlicht.</p>
+    </section>
+
+    <section id="mitmachen">
+      <h2>Mitmachen</h2>
+      <p class="unter">Drei Dinge, die der App wirklich helfen.</p>
+
+      <div class="hinweis">
+        <h3>Fehlt ein Ort? Stimmt eine Angabe nicht?</h3>
+        <p>Das geht direkt in der App, unter jedem Eintrag: <strong>„Vorschlagen“</strong> für Orte, die noch fehlen, <strong>„Melden“</strong> für Angaben, die nicht stimmen. Jede Rückmeldung wird gesichtet, bevor sie in die Daten kommt – und landet dann in der App, im Browser und im Connector zugleich.</p>
+      </div>
+
+      <div class="mit">
+        <div>
+          <h3>Im App Store bewerten</h3>
+          <p>Über Barrierefreiheit im Rollstuhl sprechen wenige – entsprechend selten wird die App gefunden. Bewertungen entscheiden mit, wem der App Store sie überhaupt anzeigt. Zwei Sätze reichen.</p>
+          <a class="knopf rand" href="https://apps.apple.com/de/app/id6799751232?action=write-review">Im App Store bewerten</a>
+        </div>
+        <div>
+          <h3>Einen Kaffee spendieren</h3>
+          <p>Die App ist kostenlos und bleibt es – kein Abo, keine gesperrten Funktionen, keine Werbung. Wenn sie dir unterwegs hilft, kannst du das gern honorieren.</p>
+          <a class="knopf rand" href="https://buymeacoffee.com/ploetzlichquerschnitt">Mit einem Kaffee</a>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  <div class="wrap schluss">
+    <p style="margin:0 0 1rem;font-size:.85rem">Apple, das Apple-Logo und iPhone sind Marken von Apple Inc., eingetragen in den USA und anderen Ländern. App Store ist eine Dienstleistungsmarke von Apple Inc. Diese Website steht in keiner Verbindung zu Apple Inc.</p>
+    <div class="zeile">
+      <span>André Bajorat · Pinneberg · <a href="https://www.linkedin.com/in/ambajorat/">LinkedIn</a></span>
+      <span>
+        <a href="/impressum.html">Impressum</a> ·
+        <a href="https://ploetzlich-querschnitt.de/datenschutz/">Datenschutz</a> ·
+        <a href="https://blaseunddarm.de/">Blase &amp; Darm Manager</a>
+      </span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

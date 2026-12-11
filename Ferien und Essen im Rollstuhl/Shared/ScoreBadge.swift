@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ScoreBadge: View {
     let score: Double?
+    @ScaledMetric(relativeTo: .subheadline) private var groesse: CGFloat = 36
 
     init(score: Double?) { self.score = score }
     init(score: Int?) { self.score = score.map(Double.init) }
@@ -9,7 +10,7 @@ struct ScoreBadge: View {
     var body: some View {
         Text(text)
             .font(.system(.subheadline, design: .rounded, weight: .bold))
-            .frame(width: 36, height: 36)
+            .frame(width: min(groesse, 56), height: min(groesse, 56))
             .background(farbe, in: Circle())
             .foregroundStyle(.black)
             .minimumScaleFactor(0.7)

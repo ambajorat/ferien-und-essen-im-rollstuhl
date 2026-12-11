@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$titel – Barrierefrei unterwegs</title>
+<meta name="description" content="$meta_description">
+<link rel="canonical" href="$canonical">
+<meta property="og:title" content="$titel">
+<meta property="og:description" content="$meta_description">
+<meta property="og:url" content="$canonical">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Barrierefrei unterwegs">
+<link rel="icon" type="image/png" sizes="64x64" href="/img/icon-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/site.css?v=seo1">
+<script type="application/ld+json">
+$schema_json
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "Start", "item": "$site_url/" },
+    { "@type": "ListItem", "position": 2, "name": "$breadcrumb_parent", "item": "$breadcrumb_parent_url" },
+    { "@type": "ListItem", "position": 3, "name": "$stadt" }
+  ]
+}
+</script>
+<style>
+  .breadcrumb { font-size: .85rem; color: var(--ink-2); padding-top: .5rem; }
+  .breadcrumb a { color: var(--ink-2); }
+  .breadcrumb span { margin: 0 .35rem; }
+  .page-hero { padding: 2rem 0 1.5rem; }
+  .page-hero h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(1.5rem, 4vw, 2.2rem); line-height: 1.15; margin: 0 0 .75rem; }
+  .page-hero .intro { font-size: 1.05rem; color: var(--ink-2); max-width: 40rem; }
+  .page-hero .intro strong { color: var(--ink); }
+  .stats { display: flex; gap: .75rem; flex-wrap: wrap; margin: 1.25rem 0 1.5rem; }
+  .stat { background: var(--bg-2); border: 1px solid var(--line); border-radius: .5rem; padding: .75rem 1rem; min-width: 130px; flex: 1; }
+  .stat .zahl { font-family: var(--serif); font-size: 1.7rem; font-weight: 700; color: var(--orange); display: block; line-height: 1.1; }
+  .stat .label { font-size: .8rem; color: var(--ink-2); margin-top: .2rem; }
+  .tabelle-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 1.5rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  thead { position: sticky; top: 0; background: var(--bg); }
+  th { text-align: left; padding: .6rem .5rem; font-weight: 700; font-size: .8rem; color: var(--ink-2); border-bottom: 2px solid var(--orange); white-space: nowrap; }
+  td { padding: .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:hover td { background: var(--bg-2); }
+  td.name { font-weight: 700; min-width: 150px; }
+  td.adresse { color: var(--ink-2); min-width: 130px; }
+  td.detail { color: var(--ink-2); font-size: .85rem; }
+  .hinweis-box { background: rgba(242,140,40,.1); border-left: 3px solid var(--orange); padding: .6rem .9rem; margin: .75rem 0 1.5rem; border-radius: 0 .5rem .5rem 0; font-size: .9rem; }
+  .rest-hinweis { background: rgba(242,140,40,.1); border-left: 3px solid var(--orange); padding: .6rem .9rem; margin: .75rem 0 1.5rem; border-radius: 0 .5rem .5rem 0; font-size: .9rem; }
+  .cta-block { background: var(--bg-2); border: 1px solid var(--line); border-radius: .5rem; padding: 1.25rem; margin: 1.5rem 0; text-align: center; }
+  .cta-block p { color: var(--ink-2); margin-bottom: .75rem; font-size: .95rem; }
+  .cta-btn { display: inline-block; background: var(--orange); color: #000; padding: .55rem 1.25rem; border-radius: .5rem; font-weight: 700; font-size: .95rem; text-decoration: none; }
+  .cta-btn:hover { opacity: .85; color: #000; }
+  .quellen { font-size: .8rem; color: var(--ink-2); margin: .75rem 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+  @media (max-width: 600px) {
+    .stats { flex-direction: column; }
+    th, td { padding: .4rem .3rem; font-size: .8rem; }
+    td.adresse { display: none; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt springen</a>
+<header class="top">
+  <div class="wrap">
+    <a class="marke" href="/"><img src="/img/icon-64.png" alt="" width="64" height="64">Barrierefrei unterwegs</a>
+    <nav class="haupt" aria-label="Seitennavigation">
+      <a href="/#app">App</a>
+      <a href="/#bereiche">Funktionen</a>
+      <a href="/essen/">Essen</a>
+      <a href="/ferien/">Ferien</a>
+      <a href="/aufzuege/">Aufzüge</a>
+      <a href="/parkplaetze/">Parkplätze</a>
+      <a href="/toiletten/">Toiletten</a>
+      <a href="/ladestationen/">E-Laden</a>
+      <a href="/#connector">MCP</a>
+      <a href="/#entwickler">API</a>
+    </nav>
+  </div>
+</header>
+<main id="inhalt">
+  <div class="wrap">
+    <div class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Start</a><span>›</span><a href="$breadcrumb_parent_url">$breadcrumb_parent</a><span>›</span>$stadt
+    </div>
+    <div class="page-hero">
+      <h1>$h1</h1>
+      <p class="intro">$intro</p>
+    </div>
+    <div class="hinweis-box">
+      <strong>Gut zu wissen:</strong> Mit Schwerbehindertenausweis (Merkzeichen aG, Bl oder H) darfst du in Deutschland auch auf E-Ladeparkplätzen stehen – auch wenn dein Fahrzeug kein E-Auto ist.
+    </div>
+    <div class="stats" aria-label="Zusammenfassung">
+      <div class="stat"><span class="zahl">$stats_total</span><span class="label">E-Ladestationen</span></div>
+      <div class="stat"><span class="zahl">$stats_geeignet</span><span class="label">24/7 verfügbar</span></div>
+      <div class="stat"><span class="zahl">$stats_wc</span><span class="label">Kostenlos</span></div>
+    </div>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9/dist/leaflet.css">
+    <div id="karte" style="height:400px;border-radius:.5rem;border:1px solid var(--line);margin-bottom:1.5rem;"></div>
+    <script src="https://unpkg.com/leaflet@1.9/dist/leaflet.js"></script>
+    <script>
+    (function(){
+      var m=L.map("karte",{scrollWheelZoom:false}).setView([$center_lat,$center_lon],13);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+        attribution:"&copy; OpenStreetMap",maxZoom:18
+      }).addTo(m);
+      var d=$karten_json;
+      var g=L.featureGroup();
+      d.forEach(function(p){
+        L.circleMarker([p.a,p.o],{radius:6,color:"#4CAF50",fillColor:"#4CAF50",fillOpacity:.7,weight:1})
+         .bindPopup(p.n).addTo(g);
+      });
+      g.addTo(m);
+      if(d.length>1)m.fitBounds(g.getBounds().pad(.1));
+    })();
+    </script>
+
+    <h2 class="sr-only">E-Ladestationen</h2>
+    <div class="tabelle-wrap" role="region" aria-label="E-Ladestationen-Tabelle" tabindex="0">
+      <table><thead><tr>
+        <th scope="col">Standort</th><th scope="col">Eignung</th><th scope="col">Merkmale</th><th scope="col">Adresse / Details</th>
+      </tr></thead><tbody>
+$tabelle
+      </tbody></table>
+    </div>
+    $rest_hinweis
+    <div class="cta-block">
+      <p>Alle E-Ladestationen auf der Karte sehen und navigieren — in der kostenlosen App.</p>
+      <a href="/#app" class="cta-btn">App herunterladen</a>
+    </div>
+    <p class="quellen">Datenquellen: OpenStreetMap. Letzte Aktualisierung: $datum. Alle Angaben ohne Gewähr.</p>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <span>André Bajorat · Pinneberg · <a href="https://www.linkedin.com/in/ambajorat/">LinkedIn</a></span>
+    <span><a href="/impressum.html">Impressum</a> · <a href="https://ploetzlich-querschnitt.de/datenschutz/">Datenschutz</a></span>
+  </div>
+</footer>
+</body>
+</html>
