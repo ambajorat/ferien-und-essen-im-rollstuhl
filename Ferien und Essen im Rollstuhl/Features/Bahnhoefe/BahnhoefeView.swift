@@ -10,6 +10,7 @@ import SwiftUI
 import CoreLocation
 
 struct BahnhoefeView: View {
+    @Binding var bereich: BahnhofsBereich
     @State private var suchtext = ""
     @State private var treffer: [BahnhofTreffer] = []
     @State private var nahe: [BahnhofNaehe] = []
@@ -54,7 +55,10 @@ struct BahnhoefeView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Bahnhöfe")
+            .navigationTitle("Aufzüge")
+            .toolbar {
+                ToolbarItem(placement: .principal) { BereichsUmschalter(bereich: $bereich) }
+            }
             .searchable(text: $suchtext, prompt: "Bahnhof suchen, z.B. Pinneberg")
             .autocorrectionDisabled()
             .overlay { if laedtSuche || laedtNaehe { ProgressView() } }
@@ -305,7 +309,7 @@ struct MerklistenZeile: View {
 }
 
 #Preview {
-    BahnhoefeView()
+    BahnhoefeView(bereich: .constant(.aufzuege))
         .environment(LocationService())
         .preferredColorScheme(.dark)
         .tint(Theme.akzent)

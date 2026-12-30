@@ -14,7 +14,7 @@ struct RootTabView: View {
                 .tabItem { Label("Entdecken", systemImage: "map.fill") }
             FerienhaeuserView().tag(1)
                 .tabItem { Label("Ferien", systemImage: "house.fill") }
-            BahnhoefeView().tag(2)
+            BahnhoefeTab().tag(2)
                 .tabItem { Label("Bahnhöfe", systemImage: "tram.fill") }
             GemerktView().tag(3)
                 .tabItem { Label("Gemerkt", systemImage: "heart.fill") }
@@ -71,6 +71,11 @@ struct InfoView: View {
                          + "BehiG-Bestandsaufnahme der SBB (autonom / mit Assistenz / nicht "
                          + "barrierefrei); Aufzugsstandorte aus OpenStreetMap – Live-"
                          + "Aufzugsstatus für die Schweiz aktuell nicht öffentlich verfügbar.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Section("Bahnreisen") {
+                    Link("Fahrplandaten: Transitous und Quellen", destination: ReiseAPI.quellen)
+                    Text("Verbindungen kommen von Transitous, einem gemeinschaftlich betriebenen Dienst. Start und Ziel deiner Suche werden dafür dorthin übertragen.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Bewertungen & Vorschläge") {
