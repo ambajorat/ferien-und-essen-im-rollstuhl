@@ -232,7 +232,10 @@ struct OrtsWahl: View {
     @State private var treffer: [ReiseOrt] = []
     @State private var laedt = false
     @State private var fehler = false
+    private let favoriten = ReiseFavoriten.shared
     @Environment(\.dismiss) private var dismiss
+
+    private var eingabe: String { text.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
         NavigationStack {
@@ -241,25 +244,18 @@ struct OrtsWahl: View {
                     Label("Suche gerade nicht erreichbar.", systemImage: "wifi.exclamationmark")
                         .foregroundStyle(.secondary)
                 }
-                ForEach(treffer) { ort in
-                    Button {
-                        waehlen(ort)
-                        dismiss()
-                    } label: {
-                        HStack {
-                            Image(systemName: ort.istBahnhof ? "tram.fill" : "mappin")
-                                .foregroundStyle(Theme.akzent)
-                                .frame(width: 28)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading) {
-                                Text(ort.name).foregroundStyle(Color.primary)
-                                if let gebiet = ort.gebiet, gebiet != ort.name {
-                                    Text(gebiet).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
+                if eingabe.count < 3 {
+                    Section {
+                        ForEach(favoriten.orte) { zeile($0) }
+                    } header: {
+                        if !favoriten.orte.isEmpty { Text("Favoriten") }
+                    } footer: {
+                        if favoriten.orte.isEmpty {
+                            Text("Such einen Bahnhof und tippe auf das Herz. Dann steht er beim nächsten Mal hier.")
                         }
-                        .frame(minHeight: 36)
                     }
+                } else {
+                    ForEach(treffer) { zeile($0) }
                 }
             }
             .overlay { if laedt && treffer.isEmpty { ProgressView() } }
@@ -275,8 +271,48 @@ struct OrtsWahl: View {
         }
     }
 
+    /// Zwei getrennte Tippflächen: Zeile wählt den Ort, Herz merkt ihn als Favorit.
+    private func zeile(_ ort: ReiseOrt) -> some View {
+        let gemerkt = favoriten.istFavorit(ort)
+        return HStack(spacing: 0) {
+            Button {
+                waehlen(ort)
+                dismiss()
+            } label: {
+                HStack {
+                    Image(systemName: ort.istBahnhof ? "tram.fill" : "mappin")
+                        .foregroundStyle(Theme.akzent)
+                        .frame(width: 28)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading) {
+                        Text(ort.name).foregroundStyle(Color.primary)
+                        if let gebiet = ort.gebiet, gebiet != ort.name {
+                            Text(gebiet).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+
+            Button { favoriten.umschalten(ort) } label: {
+                Image(systemName: gemerkt ? "heart.fill" : "heart")
+                    .font(.title3)
+                    .foregroundStyle(Theme.akzent)
+                    .frame(width: 48, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(gemerkt ? "\(ort.name) aus Favoriten entfernen"
+                                        : "\(ort.name) als Favorit speichern")
+        }
+    }
+
     private func suchen() async {
-        let anfrage = text.trimmingCharacters(in: .whitespaces)
+        let anfrage = eingabe
         guard anfrage.count >= 3 else { treffer = []; return }
         try? await Task.sleep(for: .milliseconds(400))   // nicht bei jedem Tastendruck fragen
         guard !Task.isCancelled else { return }
