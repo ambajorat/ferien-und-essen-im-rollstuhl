@@ -12,7 +12,7 @@ struct ScoreBadge: View {
             .font(.system(.subheadline, design: .rounded, weight: .bold))
             .frame(width: min(groesse, 56), height: min(groesse, 56))
             .background(farbe, in: Circle())
-            .foregroundStyle(.black)
+            .foregroundStyle(istSchwach ? Color.white : Color.black)
             .minimumScaleFactor(0.7)
             .accessibilityLabel(score.map { _ in "Bewertung \(text) von 10" } ?? "Keine Bewertung – zu wenig Informationen")
     }
@@ -24,6 +24,11 @@ struct ScoreBadge: View {
     }
     private var farbe: Color {
         guard let score else { return .gray.opacity(0.5) }
-        return score >= 6 ? .green : (score >= 4 ? .yellow : .orange)
+        return score >= 6 ? Theme.Eignung.gut : (score >= 4 ? Theme.Eignung.mittel : Theme.Eignung.schwach)
+    }
+    /// Unter 4 Punkten: grauer Kreis mit weißer Zahl (statt Orange – das ist die Bedienfarbe).
+    private var istSchwach: Bool {
+        guard let score else { return false }
+        return score < 4
     }
 }

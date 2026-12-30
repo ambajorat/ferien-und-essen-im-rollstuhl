@@ -17,6 +17,13 @@ enum Theme {
         static let l: CGFloat = 16
     }
 
+    /// Eignungs-Skala (2.6): eigene Farben, damit Orange nur noch Bedienelemente markiert.
+    enum Eignung {
+        static let gut = Color.green
+        static let mittel = Color.yellow
+        static let schwach = Color(white: 0.45)
+    }
+
     static func titel(_ groesse: CGFloat = 22) -> Font {
         .custom("Cardo-Bold", size: groesse)
     }

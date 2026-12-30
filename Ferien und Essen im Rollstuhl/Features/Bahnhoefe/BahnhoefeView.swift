@@ -249,7 +249,7 @@ struct NaheBahnhofZeile: View {
                 Text(nahe.name)
                 HStack(spacing: 8) {
                     Label(distanzText, systemImage: "location.fill")
-                        .foregroundStyle(Theme.akzent)
+                        .foregroundStyle(.secondary)
                     Text("· \(nahe.lifts) \(nahe.lifts == 1 ? "Aufzug" : "Aufzüge")")
                         .foregroundStyle(.secondary)
                 }
@@ -273,7 +273,7 @@ struct NaheBahnhofZeile: View {
     }
 
     private var distanzText: String {
-        nahe.distanceKm < 1 ? "\(Int(nahe.distanceKm * 1000)) m" : String(format: "%.1f km", nahe.distanceKm)
+        nahe.distanceKm < 1 ? "\(Int(nahe.distanceKm * 1000)) m" : String(format: "%.1f km", locale: Locale(identifier: "de_DE"), nahe.distanceKm)
     }
 }
 

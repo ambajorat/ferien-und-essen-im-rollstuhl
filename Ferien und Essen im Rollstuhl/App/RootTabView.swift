@@ -4,19 +4,20 @@ struct RootTabView: View {
     @Environment(LocationService.self) private var location
 
     // Erlaubt beim Entwickeln, direkt auf einem bestimmten Tab zu starten
-    // (z.B. `simctl launch --setenv START_TAB 1`). Standard: Essen.
+    // (z.B. `simctl launch --setenv START_TAB 1`). Standard: Entdecken.
     @State private var auswahl = ProcessInfo.processInfo.environment["START_TAB"].flatMap(Int.init) ?? 0
 
     var body: some View {
         TabView(selection: $auswahl) {
-            RestaurantsView().tag(0)
-                .tabItem { Label("Essen", systemImage: "fork.knife") }
+            // 3.0: „Entdecken" ersetzt die Tabs Essen und In der Nähe, „Gemerkt" ist neu.
+            EntdeckenView().tag(0)
+                .tabItem { Label("Entdecken", systemImage: "map.fill") }
             FerienhaeuserView().tag(1)
                 .tabItem { Label("Ferien", systemImage: "house.fill") }
-            NaeheView().tag(2)
-                .tabItem { Label("In der Nähe", systemImage: "figure.roll") }
-            BahnhoefeView().tag(3)
+            BahnhoefeView().tag(2)
                 .tabItem { Label("Bahnhöfe", systemImage: "tram.fill") }
+            GemerktView().tag(3)
+                .tabItem { Label("Gemerkt", systemImage: "heart.fill") }
             InfoView().tag(4)
                 .tabItem { Label("Info", systemImage: "info.circle") }
         }

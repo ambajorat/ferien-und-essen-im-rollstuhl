@@ -28,7 +28,7 @@ struct ScoreInfoSheet: View {
                         Text("keine Bewertung – zu wenig Infos")
                     }
                 }
-                Section("Das kleine Zeichen neben jedem Eintrag") {
+                Section("Das kleine Zeichen an den Kartenmarkierungen") {
                     HStack(spacing: 12) {
                         WCPunkt(.gut).accessibilityHidden(true)
                         Text("Toilette barrierefrei oder eingeschränkt nutzbar")
@@ -56,7 +56,7 @@ struct ScoreInfoSheet: View {
             HStack {
                 Text(titel)
                 Spacer()
-                Text(punkte).bold().foregroundStyle(Theme.akzent)
+                Text(punkte).bold().foregroundStyle(.secondary)
             }
             if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
         }

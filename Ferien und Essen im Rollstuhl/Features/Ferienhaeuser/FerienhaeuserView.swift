@@ -90,11 +90,13 @@ final class FerienhaeuserModel {
                                     || (u.region ?? "").localizedCaseInsensitiveContains(q))
             })
         }
-        // Suche geht über den ganzen Bestand – die übrigen Filter (Geeignet, Punkte,
-        // Typ, Personen, Fahrzeit …) werden dann ignoriert, damit man immer findet.
+        // Suche geht über den ganzen Bestand – Punkte, Typ, Personen, Fahrzeit werden dann
+        // ignoriert, damit man immer findet. „Nur geeignete" gilt weiter: der Chip steht
+        // sichtbar über der Liste (3.0); wer alles sehen will, tippt ihn weg.
         if !q.isEmpty {
             return sortiere(alle.filter { u in
-                u.titel.localizedCaseInsensitiveContains(q)
+                guard !nurGeeignet || u.geeignet == true else { return false }
+                return u.titel.localizedCaseInsensitiveContains(q)
                 || (u.region ?? "").localizedCaseInsensitiveContains(q)
                 || (u.begruendung ?? "").localizedCaseInsensitiveContains(q)
                 || (u.highlights ?? "").localizedCaseInsensitiveContains(q)
@@ -165,7 +167,7 @@ struct FerienhaeuserView: View {
                 else if zeigtKarte { karte } else { liste }
             }
             .padding(.horizontal)
-            .navigationTitle("Ferien im Rollstuhl")
+            .navigationTitle("Ferien")
             .toolbar {
                 ToolbarItem {
                     Button("Unterkunft vorschlagen", systemImage: "plus") { zeigtVorschlag = true }
@@ -428,9 +430,14 @@ struct UnterkunftZeile: View {
             VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                 Text(u.titel).font(.headline).lineLimit(2)
                 untertitelLayout {
-                    if let region = u.region, !region.isEmpty { Text(region) }
+                    if let region = u.region, !region.isEmpty { Text(region).lineLimit(1) }
                     if let text = u.fahrzeitText(von: standort) {
-                        Label(text, systemImage: "car")
+                        // Symbol und Text als festes Paar: ein Label verlor hier mit fixedSize() seinen Text.
+                        HStack(spacing: 3) {
+                            Image(systemName: "car").accessibilityHidden(true)
+                            Text(text).lineLimit(1)
+                        }
+                        .fixedSize()
                     }
                     if let p = u.personen { Label("\(p)", systemImage: "person.2") }
                     if u.hundErlaubt == true { Image(systemName: "pawprint") }

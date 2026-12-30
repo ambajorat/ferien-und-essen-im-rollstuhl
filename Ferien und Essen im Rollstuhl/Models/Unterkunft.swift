@@ -24,8 +24,10 @@ struct Unterkunft: Identifiable, Codable, Hashable {
 
     var id: String { url }
 
+    /// Koordinate nur, wenn sie in Europa liegt. Falsch geocodierte Einträge (z. B. „SPO"
+    /// → Tibet) gelten als „ohne Koordinate": keine Karte, keine Route, keine 100-Stunden-Fahrt.
     var koordinate: CLLocationCoordinate2D? {
-        guard let lat, let lon else { return nil }
+        guard let lat, let lon, (34...72).contains(lat), (-25...45).contains(lon) else { return nil }
         return .init(latitude: lat, longitude: lon)
     }
 

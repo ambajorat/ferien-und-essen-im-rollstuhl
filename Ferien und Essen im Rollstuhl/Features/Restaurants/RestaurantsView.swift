@@ -109,9 +109,11 @@ final class RestaurantsModel {
                 guard maxEntfernungMeter > 0, let s = standort else { return true }
                 return schnelleDistanz(s.coordinate.latitude, s.coordinate.longitude, r.lat, r.lon) <= maxEntfernungMeter
             })
+        // 2.7: geeignete (ab 6 Punkten) zuerst; innerhalb der Gruppen bleibt die Reihenfolge.
+        let geordnet = ergebnis.filter(\.geeignet) + ergebnis.filter { !$0.geeignet }
         basisSchluessel = basisKey
-        basisErgebnis = ergebnis
-        return ergebnis
+        basisErgebnis = geordnet
+        return geordnet
     }
 
     /// OSM-Einträge in Hamburg zusätzlich zur Kern-Liste laden (wie der Schalter auf der Website).
@@ -324,7 +326,8 @@ final class RestaurantsModel {
 
 struct RestaurantsView: View {
     @State private var model = RestaurantsModel()
-    @State private var zeigtKarte = false
+    /// Karte + Liste zusammen (2.7); die Wahl bleibt gespeichert.
+    @AppStorage("bu_ansicht_essen") private var ansicht = OrtsAnsicht.geteilt
     @State private var zeigtVorschlag = false
     @State private var zeigtScoreInfo = false
     @State private var kartenRegion: MKCoordinateRegion?
@@ -398,10 +401,11 @@ struct RestaurantsView: View {
                         Text("Ort, Adresse oder Restaurantname eingeben – oder tippe auf \(Image(systemName: "location.fill")) im Suchfeld.")
                     }
                 }
-                else if zeigtKarte { karte } else { liste }
+                else { KarteListeRahmen(ansicht: ansicht, karte: { karte }, liste: { liste }) }
             }
             .padding(.horizontal)
             .navigationTitle("Essen im Rollstuhl")
+            .navigationDestination(for: Restaurant.self) { RestaurantDetailView(restaurant: $0) }
             .toolbar {
                 ToolbarItem {
                     Button("Vorschlagen", systemImage: "plus") { zeigtVorschlag = true }
@@ -413,8 +417,7 @@ struct RestaurantsView: View {
                 }
                 ToolbarItem {
                     // Karte/Liste als Umschalter oben rechts statt eigener Zeile im Kopf.
-                    Button(zeigtKarte ? "Liste zeigen" : "Karte zeigen",
-                           systemImage: zeigtKarte ? "list.bullet" : "map") { zeigtKarte.toggle() }
+                    AnsichtKnopf(ansicht: $ansicht)
                 }
             }
             .sheet(isPresented: $zeigtFilter) { filterSheet }
@@ -478,7 +481,7 @@ struct RestaurantsView: View {
                     .font(.caption.weight(.semibold))
             }
         } else if !model.stadt.isEmpty {
-            let sortierung = bezug == nil ? "beste zuerst" : "nächste zuerst"
+            let sortierung = bezug == nil ? "beste zuerst" : "geeignete zuerst"
             KontextZeile(symbol: "mappin.circle.fill",
                          text: "\(model.stadt) · \(sortierung) · \(anzahl) Treffer")
         }
@@ -545,7 +548,12 @@ struct RestaurantsView: View {
     }
 
     private var liste: some View {
-        List {
+        let alle = model.gefiltert(standort: bezug)
+        // Gruppen nur in der Grundliste – Namenssuche und Merkliste bleiben eine Liste.
+        let gruppiert = !model.nurGemerkte && model.suchtext.trimmingCharacters(in: .whitespaces).isEmpty
+        let gut: [Restaurant] = gruppiert ? alle.filter(\.geeignet) : alle
+        let rest: [Restaurant] = gruppiert ? alle.filter { !$0.geeignet } : []
+        return List {
             if model.ergaenzeOSM {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -553,45 +561,43 @@ struct RestaurantsView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            ForEach(model.gefiltert(standort: bezug)) { r in
-            NavigationLink(value: r) {
-                HStack(spacing: Theme.Abstand.m) {
-                    ScoreBadge(score: r.score)
-                    VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
-                        Text(r.name).font(.headline)
-                        untertitelLayout {
-                            Text(r.quelle.label)
-                            if let dist = r.entfernungText(von: bezug) {
-                                Label(dist, systemImage: "location.fill")
-                                    .foregroundStyle(Theme.akzent)
-                            }
-                            // „jetzt geöffnet/geschlossen" – nur wenn Öffnungszeiten auswertbar sind.
-                            if let offen = r.offenJetzt {
-                                Text(offen ? "geöffnet" : "geschlossen")
-                                    .foregroundStyle(offen ? .green : .orange)
-                            }
-                        }
-                        .font(.subheadline).foregroundStyle(.secondary)
+            if gruppiert {
+                if !gut.isEmpty {
+                    Section {
+                        ForEach(gut) { zeile($0) }
+                    } header: {
+                        Text("Geeignet · ab 6 Punkten · \(gut.count)")
                     }
-                    Spacer(minLength: Theme.Abstand.s)
-                    if Merkliste.shared.istGemerkt(r) {
-                        Image(systemName: "heart.fill").foregroundStyle(.red).font(.caption)
-                            .accessibilityLabel("Auf der Merkliste")
-                    }
-                    WCPunkt(score: r.score, istGruen: r.istGruen)
                 }
-                .padding(.vertical, Theme.Abstand.xs + 2)
-            }
+                if !rest.isEmpty {
+                    Section {
+                        ForEach(rest) { zeile($0) }
+                    } header: {
+                        Text("Weniger geeignet · \(rest.count)")
+                    }
+                }
+            } else {
+                ForEach(alle) { zeile($0) }
             }
         }
         .listStyle(.plain)
         .scrollDismissesKeyboard(.immediately)
-        .navigationDestination(for: Restaurant.self) { RestaurantDetailView(restaurant: $0) }
+    }
+
+    private func zeile(_ r: Restaurant) -> some View {
+        NavigationLink(value: r) { RestaurantZeile(r: r, bezug: bezug) }
+    }
+
+    /// In der geteilten Ansicht nur die ersten 150 Marker (geeignete und nächste zuerst) –
+    /// die Karte ist dort immer sichtbar und soll flüssig bleiben.
+    private var kartenEintraege: [Restaurant] {
+        let alle = model.gefiltert(standort: bezug)
+        return ansicht == .geteilt ? Array(alle.prefix(150)) : alle
     }
 
     private var karte: some View {
         Map(position: $model.kamera) {
-            ForEach(model.gefiltert(standort: bezug)) { r in
+            ForEach(kartenEintraege) { r in
                 Annotation(r.name, coordinate: r.koordinate) {
                     NavigationLink(value: r) {
                         ScoreBadge(score: r.score)
@@ -620,7 +626,6 @@ struct RestaurantsView: View {
         .overlay(alignment: .bottomTrailing) {
             MapZoomButtons(zoomIn: { zoom(0.5) }, zoomOut: { zoom(2) })
         }
-        .navigationDestination(for: Restaurant.self) { RestaurantDetailView(restaurant: $0) }
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
@@ -632,5 +637,52 @@ struct RestaurantsView: View {
             longitudeDelta: min(120, max(0.002, region.span.longitudeDelta * faktor)))
         kartenRegion = region
         withAnimation(sanft(.easeInOut(duration: 0.25))) { model.kamera = .region(region) }
+    }
+}
+
+/// Eine Restaurant-Zeile – für Liste, Entdecken und Gemerkt.
+struct RestaurantZeile: View {
+    let r: Restaurant
+    let bezug: CLLocation?
+    /// Untertitel: eine Zeile; bei Barrierefreiheits-Schriftgrößen untereinander.
+    @Environment(\.dynamicTypeSize) private var typGroesse
+    private var untertitelLayout: AnyLayout {
+        typGroesse.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Abstand.xs))
+            : AnyLayout(HStackLayout(spacing: Theme.Abstand.s))
+    }
+
+    var body: some View {
+        HStack(spacing: Theme.Abstand.m) {
+            ScoreBadge(score: r.score)
+            VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
+                Text(r.name).font(.headline)
+                untertitelLayout {
+                    Text(r.quelle.label).lineLimit(1)
+                    if let dist = r.entfernungText(von: bezug) {
+                        // Symbol und Text als festes Paar: ein Label verlor hier mit fixedSize() seinen Text.
+                        HStack(spacing: 3) {
+                            Image(systemName: "location.fill").accessibilityHidden(true)
+                            Text(dist).lineLimit(1)
+                        }
+                        .fixedSize()
+                    }
+                    // „jetzt geöffnet/geschlossen" – nur wenn Öffnungszeiten auswertbar sind.
+                    if let offen = r.offenJetzt {
+                        Text(offen ? "geöffnet" : "geschlossen")
+                            .foregroundStyle(offen ? Color.green : Color.secondary)
+                    }
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
+                // Zugang, WC und Platz in Worten.
+                EignungsPillenZeile(restaurant: r)
+            }
+            Spacer(minLength: Theme.Abstand.s)
+            if Merkliste.shared.istGemerkt(r) {
+                Image(systemName: "heart.fill").foregroundStyle(.red).font(.caption)
+                    .accessibilityLabel("Auf der Merkliste")
+            }
+        }
+        .padding(.vertical, Theme.Abstand.xs + 2)
     }
 }

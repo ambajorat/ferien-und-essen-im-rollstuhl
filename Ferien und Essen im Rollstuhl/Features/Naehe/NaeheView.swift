@@ -166,9 +166,10 @@ final class NaeheModel {
 
 struct NaeheView: View {
     @State private var model = NaeheModel()
-    @State private var zeigtKarte = false
+    /// Karte + Liste zusammen (2.7); die Wahl bleibt gespeichert.
+    @AppStorage("bu_ansicht_naehe") private var ansicht = OrtsAnsicht.geteilt
     @State private var kartenRegion: MKCoordinateRegion?
-    /// Sportstätte, deren Detailseite offen ist (Route startet erst dort).
+    /// Ort, dessen Detailseite offen ist (seit 2.6 für alle Arten; Route startet dort).
     @State private var detail: BarriereOrt?
     @State private var suchtStandort = false
     /// EIN Feld für Adresse/Ort UND Suche in den Ergebnissen (wie Essen/Ferien, 1.6).
@@ -214,7 +215,7 @@ struct NaeheView: View {
                         systemImage: "figure.roll",
                         description: Text("Toiletten, Parkplätze, Hotels, E-Ladestationen und Sportstätten in der Nähe.\nTippe auf 📍 in der Suchleiste oder gib eine Adresse ein."))
                 }
-                else if zeigtKarte { karte } else { liste }
+                else { KarteListeRahmen(ansicht: ansicht, karte: { karte }, liste: { liste }) }
             }
             .padding(.horizontal)
             .navigationTitle("In der Nähe")
@@ -223,8 +224,7 @@ struct NaeheView: View {
             }
             .toolbar {
                 ToolbarItem {
-                    Button(zeigtKarte ? "Liste zeigen" : "Karte zeigen",
-                           systemImage: zeigtKarte ? "list.bullet" : "map") { zeigtKarte.toggle() }
+                    AnsichtKnopf(ansicht: $ansicht)
                 }
             }
             .onChange(of: model.maxEntfernungMeter) {
@@ -311,18 +311,24 @@ struct NaeheView: View {
         List {
             ForEach(model.gefiltert(standort: location.standort)) { ort in
                 BarriereOrtZeile(ort: ort, entfernung: ort.entfernungText(von: model.bezug(standort: location.standort)),
-                                 oeffneDetail: ort.art == .sport ? { detail = ort } : nil)
+                                 oeffneDetail: { detail = ort })
             }
         }
         .listStyle(.plain)
         .scrollDismissesKeyboard(.immediately)
     }
 
+    /// In der geteilten Ansicht nur die 150 nächsten Marker – die Karte ist dort immer sichtbar.
+    private var kartenOrte: [BarriereOrt] {
+        let alle = model.gefiltert(standort: location.standort)
+        return ansicht == .geteilt ? Array(alle.prefix(150)) : alle
+    }
+
     private var karte: some View {
         Map(position: $model.kamera) {
-            ForEach(model.gefiltert(standort: location.standort)) { ort in
+            ForEach(kartenOrte) { ort in
                 Annotation(ort.name, coordinate: ort.koordinate) {
-                    BarriereMarker(ort: ort, oeffneDetail: ort.art == .sport ? { detail = ort } : nil)
+                    BarriereMarker(ort: ort, oeffneDetail: { detail = ort })
                 }
             }
             UserAnnotation()
@@ -347,7 +353,7 @@ struct NaeheView: View {
 
 // MARK: - Zeile & Marker
 
-private struct BarriereOrtZeile: View {
+struct BarriereOrtZeile: View {
     let ort: BarriereOrt
     let entfernung: String?
     /// Gesetzt (Sportstätten): ganze Zeile öffnet die Detailseite, kein Navi-Knopf in der Liste.
@@ -371,10 +377,14 @@ private struct BarriereOrtZeile: View {
             VStack(alignment: .leading, spacing: Theme.Abstand.xs) {
                 Text(ort.name).font(.headline)
                 untertitelLayout {
-                    Text(ort.eignung.label)
+                    Text(ort.eignung.label).lineLimit(1)
                     if let entfernung {
-                        Label(entfernung, systemImage: "location.fill")
-                            .foregroundStyle(Theme.akzent)
+                        // Symbol und Text als festes Paar: ein Label verlor hier mit fixedSize() seinen Text.
+                        HStack(spacing: 3) {
+                            Image(systemName: "location.fill").accessibilityHidden(true)
+                            Text(entfernung).lineLimit(1)
+                        }
+                        .fixedSize()
                     }
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
@@ -430,7 +440,7 @@ private struct BarriereOrtZeile: View {
     private var farbe: Color {
         switch ort.eignung {
         case .barrierefrei: .green
-        case .eingeschraenkt: .orange
+        case .eingeschraenkt: Theme.Eignung.mittel
         case .unbekannt: .gray
         }
     }
@@ -450,18 +460,18 @@ private struct KennzeichnungChip: View {
         switch marke.stil {
         case .gut: .green
         case .neutral: .blue
-        case .warnung: .orange
+        case .warnung: Color.secondary
         }
     }
 }
 
-private struct BarriereMarker: View {
+struct BarriereMarker: View {
     let ort: BarriereOrt
     var oeffneDetail: (() -> Void)? = nil
     var body: some View {
         Image(systemName: ort.art.symbol)
             .font(.callout)
-            .foregroundStyle(.white)
+            .foregroundStyle(ort.eignung == .eingeschraenkt ? Color.black : Color.white)   // Schwarz auf Gelb
             .padding(7)
             .background(farbe, in: Circle())
             .overlay(Circle().stroke(.white, lineWidth: 1.5))
@@ -474,7 +484,7 @@ private struct BarriereMarker: View {
             .accessibilityHint(oeffneDetail != nil ? "Öffnet Details" : "Öffnet die Route in Apple Karten")
     }
     private var farbe: Color {
-        if ort.eignung == .eingeschraenkt { return .orange }
+        if ort.eignung == .eingeschraenkt { return Theme.Eignung.mittel }
         switch ort.art {
         case .toilette: return .blue
         case .parkplatz: return .green

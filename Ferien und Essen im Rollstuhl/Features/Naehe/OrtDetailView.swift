@@ -1,7 +1,7 @@
 import SwiftUI
 import MapKit
 
-/// Detailseite für einen Ort aus „In der Nähe" (derzeit Sportstätten).
+/// Detailseite für einen Ort aus „In der Nähe" (seit 2.6 alle Arten, nicht nur Sportstätten).
 /// Die Route startet bewusst erst hier – nicht direkt aus der Liste.
 struct OrtDetailView: View {
     let ort: BarriereOrt
@@ -27,28 +27,43 @@ struct OrtDetailView: View {
                 }
                 if let entfernung {
                     Label("\(entfernung) entfernt", systemImage: "location.fill")
-                        .foregroundStyle(Theme.akzent)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            // Route steht direkt unter dem Kopf – bei Toiletten und Parkplätzen die Hauptaktion.
+            Section {
+                Button {
+                    AppleKarten.oeffnen(ort)
+                } label: {
+                    Label("Route zu Fuß / mit dem Rollstuhl", systemImage: "figure.roll")
+                }
+                Button {
+                    AppleKarten.oeffnenAuto(ort)
+                } label: {
+                    Label("Route mit dem Auto", systemImage: "car.fill")
                 }
             }
 
             Section("Barrierefreiheit") {
-                Label(ort.eignung == .barrierefrei ? "Rollstuhlgerecht" : "Eingeschränkt zugänglich",
-                      systemImage: ort.eignung == .barrierefrei ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                Label(eignungText, systemImage: eignungSymbol)
                     .foregroundStyle(farbe)
                 if hatRolliWC {
                     Label("Rollstuhlgerechtes WC vorhanden", systemImage: "toilet.fill")
                 }
                 ForEach(hinweise, id: \.self) { Text($0).font(.callout) }
                 if ort.eignung == .eingeschraenkt {
-                    Text("Teilweise zugänglich – im Zweifel vorher nach Lifter im Becken, Umkleide oder Duschen fragen.")
+                    Text(ort.art == .sport
+                         ? "Teilweise zugänglich – im Zweifel vorher nach Lifter im Becken, Umkleide oder Duschen fragen."
+                         : "Teilweise zugänglich – im Zweifel vorher nachfragen.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
 
             if !sportarten.isEmpty || gebuehr != nil {
-                Section("Angebot") {
-                    if !sportarten.isEmpty { LabeledContent("Sportarten", value: sportarten) }
-                    if let gebuehr { LabeledContent("Eintritt", value: gebuehr) }
+                Section(ort.art == .sport ? "Angebot" : "Ausstattung") {
+                    if !sportarten.isEmpty { LabeledContent(ort.art == .sport ? "Sportarten" : "Merkmale", value: sportarten) }
+                    if let gebuehr { LabeledContent(ort.art == .sport ? "Eintritt" : "Kosten", value: gebuehr) }
                     if let betreiber { LabeledContent("Betreiber", value: betreiber) }
                 }
             }
@@ -58,7 +73,7 @@ struct OrtDetailView: View {
                     if let offen = Oeffnungszeiten.offen(zeit) {
                         Label(offen ? "Jetzt geöffnet" : "Jetzt geschlossen",
                               systemImage: offen ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(offen ? .green : .orange)
+                            .foregroundStyle(offen ? Color.green : Color.secondary)
                     }
                     Text(Oeffnungszeiten.lesbar(zeit))
                 }
@@ -74,19 +89,6 @@ struct OrtDetailView: View {
                 .listRowInsets(EdgeInsets())
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            }
-
-            Section {
-                Button {
-                    AppleKarten.oeffnen(ort)
-                } label: {
-                    Label("Route zu Fuß / mit dem Rollstuhl", systemImage: "figure.roll")
-                }
-                Button {
-                    AppleKarten.oeffnenAuto(ort)
-                } label: {
-                    Label("Route mit dem Auto", systemImage: "car.fill")
-                }
             }
 
             Section {
@@ -131,6 +133,8 @@ struct OrtDetailView: View {
     /// Nach Abzug von Adresse/Zeit/Quelle ist bei ≥ 2 Resten der letzte der Betreiber;
     /// ein einzelner kurzer Rest ohne Punkt ebenfalls.
     private var betreiber: String? {
+        // Nur Sportstätten tragen einen Betreiber im Feed – sonst würde z. B. „Wickeltisch" dafür gehalten.
+        guard ort.art == .sport else { return nil }
         let rest = uebrige
         guard let letzter = rest.last else { return nil }
         if rest.count >= 2 { return letzter }
@@ -151,5 +155,25 @@ struct OrtDetailView: View {
         return URL(string: "https://www.openstreetmap.org/\(teile[1])/\(teile[2])")
     }
 
-    private var farbe: Color { ort.eignung == .barrierefrei ? .green : .orange }
+    private var farbe: Color {
+        switch ort.eignung {
+        case .barrierefrei: Theme.Eignung.gut
+        case .eingeschraenkt: Theme.Eignung.mittel
+        case .unbekannt: Color.gray
+        }
+    }
+    private var eignungText: String {
+        switch ort.eignung {
+        case .barrierefrei: "Rollstuhlgerecht"
+        case .eingeschraenkt: "Eingeschränkt zugänglich"
+        case .unbekannt: "Eignung unbekannt"
+        }
+    }
+    private var eignungSymbol: String {
+        switch ort.eignung {
+        case .barrierefrei: "checkmark.circle.fill"
+        case .eingeschraenkt: "exclamationmark.circle.fill"
+        case .unbekannt: "questionmark.circle.fill"
+        }
+    }
 }
