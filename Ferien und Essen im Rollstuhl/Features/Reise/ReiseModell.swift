@@ -31,6 +31,15 @@ struct ReiseOrt: Codable, Identifiable, Hashable {
     }
 }
 
+/// Womit gesucht wurde. Damit lässt sich eine gemerkte Verbindung neu abfragen.
+struct ReiseSuche: Codable, Hashable {
+    let von: ReiseOrt
+    let nach: ReiseOrt
+    let umstieg: Int
+
+    var titel: String { "\(von.name) – \(nach.name)" }
+}
+
 struct FahrplanHalt: Codable, Hashable {
     let name: String
     let lat: Double
@@ -54,6 +63,7 @@ struct FahrplanFahrt: Codable, Hashable {
     let to: FahrplanHalt
     let startTime: Date
     let endTime: Date
+    let scheduledStartTime: Date
     let displayName: String?
     let routeShortName: String?
     let cancelled: Bool?
@@ -125,6 +135,9 @@ struct ReiseHalt: Identifiable {
 
 struct Reise: Identifiable {
     let id = UUID()
+    let suche: ReiseSuche
+    /// Abfahrt des ersten Zuges laut Fahrplan, bleibt bei Verspätung gleich.
+    let geplanteAbfahrt: Date
     let abfahrt: Date
     let ankunft: Date
     let umstiege: Int

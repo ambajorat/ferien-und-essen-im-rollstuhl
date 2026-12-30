@@ -132,7 +132,7 @@ struct ReiseView: View {
             Section {
                 ForEach(model.reisen) { reise in
                     NavigationLink {
-                        ReiseDetailView(reise: reise, titel: titel, stand: model.stand)
+                        ReiseDetailView(reise: reise, stand: model.stand)
                     } label: {
                         ReiseZeile(reise: reise)
                     }
@@ -148,10 +148,6 @@ struct ReiseView: View {
         } else if model.gesucht {
             Section { Text("Keine Verbindung gefunden.").foregroundStyle(.secondary) }
         }
-    }
-
-    private var titel: String {
-        "\(model.von?.name ?? "Start") – \(model.nach?.name ?? "Ziel")"
     }
 
     private var quellen: some View {

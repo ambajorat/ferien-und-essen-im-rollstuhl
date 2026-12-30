@@ -4,6 +4,7 @@ import CoreLocation
 /// Gemerkt (3.0): Restaurants, Unterkünfte sowie Bahnhöfe und Aufzüge an einem Ort.
 struct GemerktView: View {
     @State private var aufzuege = AufzugMerkliste.shared
+    @State private var reisen = ReiseMerkliste.shared
     /// Der Ferien-Feed – die Merkliste speichert bei Unterkünften nur die URL.
     @State private var alleUnterkuenfte: [Unterkunft] = []
     @Environment(LocationService.self) private var location
@@ -13,7 +14,7 @@ struct GemerktView: View {
         alleUnterkuenfte.filter { Merkliste.shared.istGemerkt($0) }
     }
     private var istLeer: Bool {
-        Merkliste.shared.istLeer && aufzuege.eintraege.isEmpty
+        Merkliste.shared.istLeer && aufzuege.eintraege.isEmpty && reisen.reisen.isEmpty
     }
 
     /// Ein Bahnhof mit seinen gemerkten Aufzügen. `bahnhof` fehlt, wenn nur einzelne
@@ -48,6 +49,17 @@ struct GemerktView: View {
     var body: some View {
         NavigationStack {
             List {
+                if !reisen.reisen.isEmpty {
+                    Section("Reisen") {
+                        ForEach(reisen.reisen) { r in
+                            NavigationLink(value: r) { GemerkteReiseZeile(reise: r) }
+                        }
+                        .onDelete { offsets in
+                            let weg = offsets.map { reisen.reisen[$0] }
+                            for r in weg { reisen.entferne(r) }
+                        }
+                    }
+                }
                 if !restaurants.isEmpty {
                     Section("Restaurants") {
                         ForEach(restaurants) { r in
@@ -97,12 +109,13 @@ struct GemerktView: View {
             .overlay {
                 if istLeer {
                     ContentUnavailableView("Noch nichts gemerkt", systemImage: "heart",
-                                           description: Text("Tippe bei einem Restaurant, einer Unterkunft oder einem Bahnhof auf das Herz – dann findest du es hier wieder."))
+                                           description: Text("Tippe bei einem Restaurant, einer Unterkunft, einem Bahnhof oder einer Reise auf das Herz – dann findest du es hier wieder."))
                 }
             }
             .navigationTitle("Gemerkt")
             .navigationDestination(for: Restaurant.self) { RestaurantDetailView(restaurant: $0) }
             .navigationDestination(for: Unterkunft.self) { UnterkunftDetailView(unterkunft: $0) }
+            .navigationDestination(for: GemerkteReise.self) { GemerkteReiseView(gemerkt: $0) }
             .navigationDestination(for: AufzugMerkliste.Eintrag.self) { e in
                 BahnhofDetailView(bahnhofName: e.titel, stationNumber: e.stationNumber)
             }

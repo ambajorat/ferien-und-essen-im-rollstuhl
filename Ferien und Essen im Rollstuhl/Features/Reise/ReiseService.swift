@@ -76,7 +76,6 @@ final class ReiseModel {
     private(set) var gesucht = false
     private(set) var fehler: String?
     private(set) var stand: Date?
-    private var lagen: [String: Aufzugslage] = [:]
 
     func tauschen() { (von, nach) = (nach, von) }
 
@@ -85,11 +84,8 @@ final class ReiseModel {
         laedt = true
         defer { laedt = false }
         do {
-            let gefunden = try await ReiseAPI.shared.verbindungen(
-                von: von, nach: nach, ab: max(abfahrt, Date()), umstieg: umstieg)
-            lagen = [:]   // bei jeder Suche frische Aufzugsdaten
-            var neu: [Reise] = []
-            for v in gefunden { neu.append(await bewerte(v)) }
+            let neu = try await ReisePruefer().suche(
+                ReiseSuche(von: von, nach: nach, umstieg: umstieg), ab: max(abfahrt, Date()))
             guard !Task.isCancelled else { return }
             reisen = neu
             stand = Date()
@@ -101,6 +97,21 @@ final class ReiseModel {
             gesucht = false
             fehler = "Verbindungen gerade nicht erreichbar. Bitte später noch einmal versuchen."
         }
+    }
+}
+
+// MARK: - Suche mit Aufzugsprüfung
+
+/// Für jede Suche neu anlegen: So sind die Aufzugsdaten immer frisch.
+final class ReisePruefer {
+    private var lagen: [String: Aufzugslage] = [:]
+
+    func suche(_ suche: ReiseSuche, ab: Date) async throws -> [Reise] {
+        let gefunden = try await ReiseAPI.shared.verbindungen(
+            von: suche.von, nach: suche.nach, ab: ab, umstieg: suche.umstieg)
+        var reisen: [Reise] = []
+        for v in gefunden { reisen.append(await bewerte(v, suche: suche)) }
+        return reisen
     }
 
     // MARK: Aufzüge
@@ -134,7 +145,7 @@ final class ReiseModel {
 
     // MARK: Bewertung
 
-    private func bewerte(_ v: FahrplanVerbindung) async -> Reise {
+    private func bewerte(_ v: FahrplanVerbindung, suche: ReiseSuche) async -> Reise {
         let fahrten = v.legs.filter { $0.mode != "WALK" }
         var halte: [ReiseHalt] = []
 
@@ -196,7 +207,9 @@ final class ReiseModel {
                   ReiseRegeln.pruefe(letzte.to, lage: l), davor: zugText(letzte), bahnhof: l.bahnhof)
         }
 
-        return Reise(abfahrt: v.startTime, ankunft: v.endTime, umstiege: v.transfers,
+        return Reise(suche: suche,
+                     geplanteAbfahrt: fahrten.first?.scheduledStartTime ?? v.startTime,
+                     abfahrt: v.startTime, ankunft: v.endTime, umstiege: v.transfers,
                      linien: fahrten.map(\.linie), halte: halte,
                      unbestaetigt: fahrten.filter { $0.istBahn && !$0.mitnahmeBestaetigt }.map(\.linie))
     }
