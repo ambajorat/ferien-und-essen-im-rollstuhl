@@ -44,6 +44,7 @@ struct ReiseView: View {
     @Binding var bereich: BahnhofsBereich
     @AppStorage("bu_reise_umstieg") private var umstieg = 15
     @State private var waehlt: Feld?
+    private let favoriten = ReiseFavoriten.shared
 
     private enum Feld: String, Identifiable {
         case von, nach
@@ -60,6 +61,7 @@ struct ReiseView: View {
                     }
                 }
                 ergebnisse
+                strecken
                 quellen
             }
             .navigationTitle("Reise")
@@ -108,6 +110,54 @@ struct ReiseView: View {
             .tint(Theme.akzent)
             .foregroundStyle(.black)
             .disabled(model.von == nil || model.nach == nil || model.laedt)
+            if let von = model.von, let nach = model.nach {
+                let strecke = Strecke(von: von, nach: nach)
+                let gemerkt = favoriten.istGemerkt(strecke)
+                Button { favoriten.umschalten(strecke) } label: {
+                    Label(gemerkt ? "Strecke gemerkt" : "Strecke merken",
+                          systemImage: gemerkt ? "heart.fill" : "heart")
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .tint(Theme.akzent)
+                .accessibilityHint(gemerkt ? "Entfernt die Strecke aus „Meine Strecken“." : "")
+            }
+        }
+    }
+
+    /// Antippen füllt Start und Ziel und sucht ab jetzt.
+    @ViewBuilder private var strecken: some View {
+        if !favoriten.strecken.isEmpty {
+            Section {
+                ForEach(favoriten.strecken) { strecke in
+                    Button {
+                        model.von = strecke.von
+                        model.nach = strecke.nach
+                        model.abfahrt = Date()
+                        Task { await model.suchen(umstieg: umstieg) }
+                    } label: {
+                        HStack {
+                            Text("\(strecke.von.name) – \(strecke.nach.name)")
+                                .foregroundStyle(Color.primary)
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: Theme.Abstand.s)
+                            Image(systemName: "magnifyingglass")
+                                .foregroundStyle(Theme.akzent)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .disabled(model.laedt)
+                    .accessibilityHint("Sucht Verbindungen ab jetzt.")
+                    .swipeActions {
+                        Button("Entfernen", role: .destructive) { favoriten.umschalten(strecke) }
+                    }
+                }
+            } header: {
+                Text("Meine Strecken")
+            } footer: {
+                Text("Antippen sucht Verbindungen ab jetzt. Zum Entfernen nach links wischen.")
+            }
         }
     }
 

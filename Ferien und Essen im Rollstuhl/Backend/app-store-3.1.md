@@ -13,7 +13,7 @@
 > • Grün heißt belegt, Rot heißt gestört. Was niemand bestätigt, zeigen wir als unklar.
 > • Für Bahnhöfe der Deutschen Bahn siehst du Bahnsteighöhe und mobilen Hublift, soweit gemeldet.
 > • In mehreren Städten sind auch Aufzüge von U-Bahn und Stadtbahn dabei. In Hamburg, Köln und München ist die Abdeckung am besten.
-> • Reisen merken, Start und Ziel als Favoriten speichern und festhalten, dass die Einstiegshilfe angemeldet ist.
+> • Strecken, Bahnhöfe und einzelne Reisen merken und festhalten, dass die Einstiegshilfe angemeldet ist.
 >
 > Die App ersetzt nicht die Anmeldung beim Mobilitätsservice. Schau vor der Abfahrt noch einmal nach, Aufzüge fallen kurzfristig aus.
 >
