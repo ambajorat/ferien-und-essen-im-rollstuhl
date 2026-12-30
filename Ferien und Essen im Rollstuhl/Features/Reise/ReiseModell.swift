@@ -188,6 +188,8 @@ struct Reise: Identifiable {
 
 enum Aufzugslage {
     case gefunden(BahnhofTreffer, [Aufzug])
+    /// Das Netz meldet alle seine Aufzüge, und hier ist keiner dabei.
+    case keinAufzug(netz: String)
     case keineDaten
     case nichtErreichbar
 
@@ -242,6 +244,27 @@ enum ReiseRegeln {
             || gesucht.hasPrefix(name + " ") || gesucht.hasSuffix(" " + name)
     }
 
+    /// Wörter, die an vielen Haltestellen vorkommen und deshalb nichts beweisen.
+    private static let allgemein: Set<String> = [
+        "bf", "hbf", "bahnhof", "platz", "straße", "gürtel", "köln", "arena", "u", "s",
+    ]
+
+    /// Zahl der gemeinsamen, aussagekräftigen Wörter: „Köln Bf Deutz/Messe LANXESS arena"
+    /// und „Bf. Deutz/Messe" → 2. Nur zusammen mit einer kurzen Entfernung verwenden.
+    static func gemeinsameWoerter(_ a: String, _ b: String) -> Int {
+        let links = Set(a.split(separator: " ").map(String.init)).subtracting(allgemein)
+        let rechts = Set(b.split(separator: " ").map(String.init)).subtracting(allgemein)
+        return links.intersection(rechts).count
+    }
+
+    /// „str" → „straße", „ebertpl" → „ebertplatz": Die KVB kürzt ab, der Fahrplan nicht.
+    private static func ausgeschrieben(_ wort: String) -> String {
+        if wort.hasSuffix("strasse") { return String(wort.dropLast(7)) + "straße" }
+        if wort.hasSuffix("str") { return String(wort.dropLast(3)) + "straße" }
+        if wort.hasSuffix("pl") { return String(wort.dropLast(2)) + "platz" }
+        return wort
+    }
+
     /// „Frankfurt am Main Hauptbahnhof" und „Frankfurt(Main)Hbf" → „frankfurt main hbf"
     static func normal(_ name: String) -> String {
         name.lowercased()
@@ -249,6 +272,7 @@ enum ReiseRegeln {
             .replacingOccurrences(of: #"\bam\b|\ba\."#, with: " ", options: .regularExpression)
             .replacingOccurrences(of: #"(?<=[a-zäöüß)])hbf\b"#, with: " hbf", options: .regularExpression)
             .split { !$0.isLetter && !$0.isNumber }
+            .map { ausgeschrieben(String($0)) }
             .joined(separator: " ")
     }
 
@@ -288,6 +312,10 @@ enum ReiseRegeln {
         case .keineDaten:
             return WegPruefung(stand: .unklar, titel: "Zugang unklar",
                                text: "Keine Aufzugsdaten für diesen Bahnhof.")
+        case .keinAufzug(let netz):
+            return WegPruefung(stand: .unklar, titel: "Kein Aufzug gemeldet",
+                               text: "\(netz) meldet hier keinen Aufzug. "
+                                   + "Ob der Bahnsteig ohne Stufen erreichbar ist, ist nicht bestätigt.")
         case .gefunden(_, let aufzuege):
             return pruefe(gleis: gleis, aufzuege: aufzuege)
         }

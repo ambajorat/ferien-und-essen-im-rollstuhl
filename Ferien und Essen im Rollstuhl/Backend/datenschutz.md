@@ -1,6 +1,6 @@
 # Datenschutzerklärung – App „Barrierefrei unterwegs“
 
-**Stand: August 2026**
+**Stand: Dezember 2026**
 
 > ⚠️ Vorlage, keine Rechtsberatung. Bitte vor Veröffentlichung anwaltlich prüfen
 > lassen und die Platzhalter (⟨…⟩) ausfüllen. Als **eigene Seite** hosten (die
@@ -48,6 +48,23 @@ kannst du einen **Anzeigenamen** angeben. Diese Inhalte werden an unser Backend
   berechtigtes Interesse an Missbrauchsvermeidung (lit. f).
 - Bitte lade nur eigene Fotos ohne erkennbare Personen hoch.
 
+### c) Bahnreisen
+Wenn du eine Verbindung suchst, überträgt die App den eingegebenen Suchtext,
+Start, Ziel und Zeitpunkt an **Transitous** und fragt den Aufzugsstatus der
+Bahnhöfe bei unserem Aufzugsdienst ab. Gemerkte Reisen und deine Angaben zur
+angemeldeten Einstiegshilfe bleiben **nur auf deinem Gerät**.
+- Zweck: Verbindungssuche und Aufzugsprüfung
+- Rechtsgrundlage: Bereitstellung der angefragten Funktion (Art. 6 Abs. 1 lit. b DSGVO)
+
+### d) Aufzugsstatus und Mitteilungen
+Für die Suche nach Bahnhöfen in deiner Nähe erhält unser Aufzugsdienst deine
+Koordinaten. Abonnierst du einen Aufzug oder Bahnhof, speichert er die von Apple
+vergebene **Gerätekennung für Mitteilungen** und den gewählten Aufzug oder
+Bahnhof. Die Mitteilung wird über Apple zugestellt.
+- Zweck: Aufzugsstatus, Benachrichtigung bei Störungen
+- Rechtsgrundlage: Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du widerrufst sie,
+  indem du das Abo in der App beendest; dann wird der Eintrag gelöscht.
+
 ## 4. Empfänger / Auftragsverarbeiter und Drittdienste
 
 - **Supabase** (Speicherung der Nutzerinhalte, EU-Region Frankfurt).
@@ -56,6 +73,13 @@ kannst du einen **Anzeigenamen** angeben. Diese Inhalte werden an unser Backend
   Standort-/Kartendaten durch Apple.
 - **OpenStreetMap Foundation / Overpass / Nominatim** (Kartendaten und
   Live-Restaurantsuche). Übermittelt werden Ort bzw. Kartenausschnitt.
+- **Transitous** (Verbindungssuche, gemeinschaftlich betrieben,
+  https://transitous.org). Übermittelt werden Suchtext, Start, Ziel, Zeitpunkt
+  und IP-Adresse.
+- **Eigener Aufzugsdienst** (aufzuege.ploetzlich-querschnitt.de, Server bei
+  HostEurope). Übermittelt werden Bahnhof oder Koordinaten sowie bei Abos die
+  Gerätekennung für Mitteilungen.
+- **Apple Push Notification service** (Zustellung der Mitteilungen).
 - **GitHub Pages** (Auslieferung kuratierter Datensätze als JSON). Beim Abruf
   wird technisch bedingt deine IP-Adresse verarbeitet.
 
@@ -72,7 +96,8 @@ verarbeitet, um die Auslieferung zu ermöglichen und Missbrauch zu verhindern
 ## 6. Speicherdauer
 Nutzerinhalte werden gespeichert, bis sie durch Moderation entfernt werden oder
 du ihre Löschung verlangst. Standortdaten werden nur zur Laufzeit verarbeitet und
-nicht dauerhaft gespeichert.
+nicht dauerhaft gespeichert. Abos für Mitteilungen bleiben gespeichert, bis du sie
+beendest oder Apple die Gerätekennung als ungültig meldet.
 
 ## 7. Deine Rechte
 Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung,

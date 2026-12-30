@@ -105,6 +105,8 @@ final class ReiseModel {
 /// Für jede Suche neu anlegen: So sind die Aufzugsdaten immer frisch.
 final class ReisePruefer {
     private var lagen: [String: Aufzugslage] = [:]
+    /// Kilometer, bis zu denen ein Aufzug sicher zur selben Haltestelle gehören kann.
+    private static let nebenan = 0.3
 
     func suche(_ suche: ReiseSuche, ab: Date) async throws -> [Reise] {
         let gefunden = try await ReiseAPI.shared.verbindungen(
@@ -139,21 +141,48 @@ final class ReisePruefer {
             }
 
             // Exakter Name zuerst, dann ähnliche. Alles im Umkreis von einem Kilometer.
-            let nahe = try await AufzugAPI.shared.bahnhoefeInDerNaehe(
+            let umgebung = try await AufzugAPI.shared.bahnhoefeInDerNaehe(
                 lat: halt.lat, lon: halt.lon, radiusKm: 1)
-                .map(\.alsTreffer)
-                .filter { ReiseRegeln.passt(gesucht, zu: ReiseRegeln.normal($0.name)) }
-            let sortiert = nahe.filter { ReiseRegeln.normal($0.name) == gesucht }
-                + nahe.filter { ReiseRegeln.normal($0.name) != gesucht }
+            let nahe = umgebung.filter { ReiseRegeln.passt(gesucht, zu: ReiseRegeln.normal($0.name)) }
+            var sortiert = (nahe.filter { ReiseRegeln.normal($0.name) == gesucht }
+                + nahe.filter { ReiseRegeln.normal($0.name) != gesucht }).map(\.alsTreffer)
+            if stadtbahn {
+                // Stadtbahnen heißen in jeder Quelle etwas anders. Direkt nebenan genügt
+                // ein gemeinsames aussagekräftiges Wort, die meisten Treffer zuerst.
+                let aehnlich = umgebung
+                    .filter { $0.distanceKm <= Self.nebenan }
+                    .map { (bahnhof: $0, woerter: ReiseRegeln.gemeinsameWoerter(gesucht, ReiseRegeln.normal($0.name))) }
+                    .filter { $0.woerter > 0 }
+                    .sorted { ($1.woerter, $0.bahnhof.distanceKm) < ($0.woerter, $1.bahnhof.distanceKm) }
+                sortiert += aehnlich.map { $0.bahnhof.alsTreffer }
+            } else {
+                // Verbünde lassen den Ort weg: „Hauptbahnhof (U, Tram)" ist „München Hbf".
+                let kurz = ReiseRegeln.normal(Self.ohneZusatz(halt.name))
+                sortiert += umgebung.filter {
+                    let n = ReiseRegeln.normal($0.name)
+                    return $0.stationNumber != nil && $0.distanceKm <= Self.nebenan
+                        && (n == kurz || n.hasSuffix(" " + kurz))
+                }.map(\.alsTreffer)
+            }
             for bahnhof in sortiert {
                 let aufzuege = try await passende(bahnhof, stadtbahn: stadtbahn)
                 if !aufzuege.isEmpty { return .gefunden(bahnhof, aufzuege) }
             }
             guard stadtbahn else { return .keineDaten }
 
+            // Die KVB veröffentlicht alle ihre Aufzüge mit Standort. Gibt es an einer Kölner
+            // Haltestelle nebenan keinen, hat sie keinen.
+            if halt.stopId?.contains("de:05315:") == true,
+               !umgebung.contains(where: { $0.stationNumber == nil && $0.distanceKm <= Self.nebenan }) {
+                return .keinAufzug(netz: "Die KVB")
+            }
+
             // Hamburg und München haben keine Koordinaten je Haltestelle: Suche nach dem
             // Namen, aber nur im Netz der Stadt, sonst droht eine gleichnamige Haltestelle.
+            let kurz = Self.ohneZusatz(halt.name)
+            let gesuchtKurz = ReiseRegeln.normal(kurz)
             var namen = [halt.name]
+            if kurz != halt.name { namen.append(kurz) }
             if let luecke = halt.name.firstIndex(of: " ") {
                 namen.append(String(halt.name[halt.name.index(after: luecke)...]))
             }
@@ -161,7 +190,7 @@ final class ReisePruefer {
                 let treffer = try await AufzugAPI.shared.sucheBahnhoefe(name)
                     .filter {
                         let n = ReiseRegeln.normal($0.name)
-                        return n == gesucht || gesucht.hasSuffix(" " + n)
+                        return n == gesucht || n == gesuchtKurz || gesucht.hasSuffix(" " + n)
                     }
                 for bahnhof in treffer {
                     let aufzuege = try await passende(bahnhof, stadtbahn: true)
@@ -181,6 +210,12 @@ final class ReisePruefer {
         try await AufzugAPI.shared.aufzuege(bahnhofName: bahnhof.name).filter {
             $0.stationName == bahnhof.name && $0.nuetztReisenden && ($0.netz == "fasta") != stadtbahn
         }
+    }
+
+    /// „Hauptbahnhof (U, Tram)" → „Hauptbahnhof"
+    private static func ohneZusatz(_ name: String) -> String {
+        guard let klammer = name.range(of: " (") else { return name }
+        return String(name[..<klammer.lowerBound])
     }
 
     private func imNetz(_ netz: String, _ halt: FahrplanHalt) -> Bool {
