@@ -116,31 +116,65 @@ final class ReisePruefer {
 
     // MARK: Aufzüge
 
-    private func lage(_ halt: FahrplanHalt) async -> Aufzugslage {
-        let schluessel = ReiseRegeln.normal(halt.name)
+    private func lage(_ halt: FahrplanHalt, _ fahrt: FahrplanFahrt) async -> Aufzugslage {
+        let name = ReiseRegeln.normal(halt.name)
+        let schluessel = "\(name)|\(fahrt.istStadtbahn)"
         if let bekannt = lagen[schluessel] { return bekannt }
-        let neu = await ladeLage(halt, gesucht: schluessel)
+        let neu = await ladeLage(halt, gesucht: name, stadtbahn: fahrt.istStadtbahn)
         lagen[schluessel] = neu
         return neu
     }
 
-    private func ladeLage(_ halt: FahrplanHalt, gesucht: String) async -> Aufzugslage {
+    private func ladeLage(_ halt: FahrplanHalt, gesucht: String, stadtbahn: Bool) async -> Aufzugslage {
         do {
+            // Exakter Name zuerst, dann ähnliche. Alles im Umkreis von einem Kilometer.
             let nahe = try await AufzugAPI.shared.bahnhoefeInDerNaehe(
                 lat: halt.lat, lon: halt.lon, radiusKm: 1)
-            // Nur bei Namensgleichheit am Wortanfang, sonst droht ein Nachbarbahnhof.
-            let bahnhof = nahe.first { ReiseRegeln.normal($0.name) == gesucht }
-                ?? nahe.first {
-                    let name = ReiseRegeln.normal($0.name)
-                    return name.hasPrefix(gesucht + " ") || gesucht.hasPrefix(name + " ")
+                .map(\.alsTreffer)
+                .filter { ReiseRegeln.passt(gesucht, zu: ReiseRegeln.normal($0.name)) }
+            let sortiert = nahe.filter { ReiseRegeln.normal($0.name) == gesucht }
+                + nahe.filter { ReiseRegeln.normal($0.name) != gesucht }
+            for bahnhof in sortiert {
+                let aufzuege = try await passende(bahnhof, stadtbahn: stadtbahn)
+                if !aufzuege.isEmpty { return .gefunden(bahnhof, aufzuege) }
+            }
+            guard stadtbahn else { return .keineDaten }
+
+            // Hamburg und München haben keine Koordinaten je Haltestelle: Suche nach dem
+            // Namen, aber nur im Netz der Stadt, sonst droht eine gleichnamige Haltestelle.
+            var namen = [halt.name]
+            if let luecke = halt.name.firstIndex(of: " ") {
+                namen.append(String(halt.name[halt.name.index(after: luecke)...]))
+            }
+            for name in namen {
+                let treffer = try await AufzugAPI.shared.sucheBahnhoefe(name)
+                    .filter {
+                        let n = ReiseRegeln.normal($0.name)
+                        return n == gesucht || gesucht.hasSuffix(" " + n)
+                    }
+                for bahnhof in treffer {
+                    let aufzuege = try await passende(bahnhof, stadtbahn: true)
+                        .filter { imNetz($0.netz, halt) }
+                    if !aufzuege.isEmpty { return .gefunden(bahnhof, aufzuege) }
                 }
-            guard let bahnhof else { return .keineDaten }
-            let aufzuege = try await AufzugAPI.shared.aufzuege(bahnhofName: bahnhof.name)
-                .filter { $0.stationName == bahnhof.name && $0.nuetztReisenden }
-            return aufzuege.isEmpty ? .keineDaten : .gefunden(bahnhof.alsTreffer, aufzuege)
+            }
+            return .keineDaten
         } catch {
             return .nichtErreichbar
         }
+    }
+
+    /// Aufzüge des Bahnhofs, getrennt nach Eisenbahn und Stadtbahn: „Gleis 1" der
+    /// S-Bahn ist ein anderes als „Gleis 1" der U-Bahn.
+    private func passende(_ bahnhof: BahnhofTreffer, stadtbahn: Bool) async throws -> [Aufzug] {
+        try await AufzugAPI.shared.aufzuege(bahnhofName: bahnhof.name).filter {
+            $0.stationName == bahnhof.name && $0.nuetztReisenden && ($0.netz == "fasta") != stadtbahn
+        }
+    }
+
+    private func imNetz(_ netz: String, _ halt: FahrplanHalt) -> Bool {
+        guard let mitte = ReiseRegeln.netzMitte[netz] else { return false }
+        return schnelleDistanz(mitte.0, mitte.1, halt.lat, halt.lon) < 40_000
     }
 
     // MARK: Bewertung
@@ -167,8 +201,9 @@ final class ReisePruefer {
             }
 
             // Umstieg am selben Bahnsteig: kein Aufzug nötig, ein Eintrag genügt.
-            if let vorher, vorher.istBahn, fahrt.istBahn, fahrt.cancelled != true {
-                let l = await lage(fahrt.from)
+            if let vorher, vorher.hatBahnsteig, fahrt.hatBahnsteig,
+               vorher.istStadtbahn == fahrt.istStadtbahn, fahrt.cancelled != true {
+                let l = await lage(fahrt.from, fahrt)
                 if ReiseRegeln.gleicherBahnsteig(vorher.to, fahrt.from, aufzuege: l.aufzuege) {
                     merke(fahrt.startTime, "Umstieg", fahrt.from,
                           WegPruefung(stand: .frei, titel: "Am selben Bahnsteig",
@@ -177,10 +212,10 @@ final class ReisePruefer {
                     continue
                 }
             }
-            if let vorher, vorher.istBahn {
-                let l = await lage(vorher.to)
+            if let vorher, vorher.hatBahnsteig {
+                let l = await lage(vorher.to, vorher)
                 merke(vorher.endTime, "Ausstieg", vorher.to,
-                      ReiseRegeln.pruefe(vorher.to, lage: l), davor: zugText(vorher), bahnhof: l.bahnhof)
+                      ReiseRegeln.pruefe(vorher.to, vorher, lage: l), davor: zugText(vorher), bahnhof: l.bahnhof)
             }
 
             if fahrt.cancelled == true {
@@ -188,10 +223,10 @@ final class ReisePruefer {
                       WegPruefung(stand: .blockiert, titel: "Fahrt fällt aus",
                                   text: "\(fahrt.linie) fährt nicht.", kritisch: true),
                       davor: umstiegsZeit, bahnhof: nil)
-            } else if fahrt.istBahn {
-                let l = await lage(fahrt.from)
+            } else if fahrt.hatBahnsteig {
+                let l = await lage(fahrt.from, fahrt)
                 merke(fahrt.startTime, "Einstieg", fahrt.from,
-                      ReiseRegeln.pruefe(fahrt.from, lage: l), davor: umstiegsZeit, bahnhof: l.bahnhof)
+                      ReiseRegeln.pruefe(fahrt.from, fahrt, lage: l), davor: umstiegsZeit, bahnhof: l.bahnhof)
             } else {
                 merke(fahrt.startTime, "Einstieg", fahrt.from,
                       fahrt.mitnahmeBestaetigt
@@ -201,16 +236,18 @@ final class ReisePruefer {
                       davor: umstiegsZeit, bahnhof: nil)
             }
         }
-        if let letzte = fahrten.last, letzte.istBahn {
-            let l = await lage(letzte.to)
+        if let letzte = fahrten.last, letzte.hatBahnsteig {
+            let l = await lage(letzte.to, letzte)
             merke(letzte.endTime, "Ausstieg", letzte.to,
-                  ReiseRegeln.pruefe(letzte.to, lage: l), davor: zugText(letzte), bahnhof: l.bahnhof)
+                  ReiseRegeln.pruefe(letzte.to, letzte, lage: l), davor: zugText(letzte), bahnhof: l.bahnhof)
         }
 
+        let offen = fahrten.filter { $0.hatBahnsteig && !$0.mitnahmeBestaetigt }
         return Reise(suche: suche,
                      geplanteAbfahrt: fahrten.first?.scheduledStartTime ?? v.startTime,
                      abfahrt: v.startTime, ankunft: v.endTime, umstiege: v.transfers,
                      linien: fahrten.map(\.linie), halte: halte,
-                     unbestaetigt: fahrten.filter { $0.istBahn && !$0.mitnahmeBestaetigt }.map(\.linie))
+                     unbestaetigt: offen.filter { !$0.istStadtbahn }.map(\.linie),
+                     unbestaetigtStadtbahn: offen.filter(\.istStadtbahn).map(\.linie))
     }
 }

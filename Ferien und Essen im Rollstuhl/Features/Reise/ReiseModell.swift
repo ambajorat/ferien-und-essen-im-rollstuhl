@@ -69,11 +69,15 @@ struct FahrplanFahrt: Codable, Hashable {
     let cancelled: Bool?
     let wheelchairAccessible: String?
 
-    var istBahn: Bool { Self.bahn.contains(mode) }
+    /// U-Bahn, Stadtbahn und Straßenbahn: eigene Bahnsteige mit eigenen Gleisnummern.
+    var istStadtbahn: Bool { ["SUBWAY", "METRO", "TRAM"].contains(mode) }
+    /// Alles, was an einem Bahnsteig hält, zu dem ein Aufzug führen kann.
+    var hatBahnsteig: Bool { Self.bahn.contains(mode) || istStadtbahn }
     var linie: String {
         // „RB61 (75509)" → „RB61"
         let name = displayName ?? routeShortName ?? mode
-        return name.replacingOccurrences(of: #"\s*\(\d+\)$"#, with: "", options: .regularExpression)
+        let kurz = name.replacingOccurrences(of: #"\s*\(\d+\)$"#, with: "", options: .regularExpression)
+        return kurz.allSatisfy(\.isNumber) ? "Linie \(kurz)" : kurz
     }
     /// Nur ACCESSIBLE ist belastbar: Der Dienst meldet NOT_ACCESSIBLE auch dann,
     /// wenn die Angabe im Fahrplan bloß fehlt.
@@ -143,8 +147,10 @@ struct Reise: Identifiable {
     let umstiege: Int
     let linien: [String]
     let halte: [ReiseHalt]
-    /// Züge, bei denen die Rollstuhl-Mitnahme nicht bestätigt ist.
+    /// Züge der Eisenbahn, bei denen die Rollstuhl-Mitnahme nicht bestätigt ist.
     let unbestaetigt: [String]
+    /// Dasselbe für U-Bahn, Stadtbahn und Straßenbahn.
+    let unbestaetigtStadtbahn: [String]
 
     var stand: WegStand { halte.map(\.pruefung.stand).max() ?? .unklar }
 
@@ -203,6 +209,8 @@ extension Aufzug {
             of: "lastenaufzug|mieter|lounge|nicht reisendenrelevant|gepäck|personal",
             options: [.regularExpression, .caseInsensitive]) == nil
     }
+    /// Datenquelle, z. B. „fasta" oder „kvb".
+    var netz: String { String(id.prefix { $0 != ":" }).lowercased() }
     var laeuftSicher: Bool { state == "ACTIVE" && !datenAlt }
     var sicherDefekt: Bool { istDefekt && !datenAlt }
     var gleise: Set<Int> { ReiseRegeln.gleise(in: lage) }
@@ -214,6 +222,21 @@ enum ReiseRegeln {
     /// Gleise, die ohne Aufzug erreichbar sind. Von Hand gepflegt, nur Geprüftes eintragen.
     static let ebenerdig: [String: Set<Int>] = ["frankfurt main hbf": Set(1...24)]
 
+    /// Quellen, die jeden Aufzug melden. Andere melden nur Störungen: Dort heißt
+    /// „alles Gemeldete läuft" noch nicht, dass wirklich alles läuft.
+    static let vollstaendigeNetze: Set<String> = ["fasta", "kvb", "hvv", "mvg"]
+
+    /// Mittelpunkte der Netze ohne Koordinaten je Haltestelle (Breite, Länge).
+    static let netzMitte: [String: (Double, Double)] = [
+        "hvv": (53.55, 10.00), "mvg": (48.14, 11.58), "kvb": (50.94, 6.96),
+    ]
+
+    /// „Köln Dom/Hbf" passt zu „Dom/HBf." der KVB, die den Ort weglässt.
+    static func passt(_ gesucht: String, zu name: String) -> Bool {
+        gesucht == name || name.hasPrefix(gesucht + " ")
+            || gesucht.hasPrefix(name + " ") || gesucht.hasSuffix(" " + name)
+    }
+
     /// „Frankfurt am Main Hauptbahnhof" und „Frankfurt(Main)Hbf" → „frankfurt main hbf"
     static func normal(_ name: String) -> String {
         name.lowercased()
@@ -224,21 +247,28 @@ enum ReiseRegeln {
             .joined(separator: " ")
     }
 
-    /// „zu Gleis 13/14 Abschnitt E" → [13, 14]
+    /// „zu Gleis 13/14 Abschnitt E" → [13, 14], „zu Gleis 5-12" → [5, 6, … 12]
     static func gleise(in text: String) -> Set<Int> {
         let muster = #"\b(?:gleise?n?|gl\.?)\s*(\d+(?:\s*(?:/|,|\+|&|und|u\.|-|–)\s*\d+)*)"#
         guard let regex = try? NSRegularExpression(pattern: muster, options: .caseInsensitive) else { return [] }
         var ergebnis = Set<Int>()
         for treffer in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
             guard let bereich = Range(treffer.range(at: 1), in: text) else { continue }
-            ergebnis.formUnion(text[bereich].split { !$0.isNumber }.compactMap { Int($0) })
+            let zahlen = text[bereich].split { !$0.isNumber }.compactMap { Int($0) }
+            ergebnis.formUnion(zahlen)
+            let trenner = text[bereich].filter { !$0.isNumber && !$0.isWhitespace }
+            if zahlen.count == 2, trenner == "-" || trenner == "–",
+               zahlen[0] < zahlen[1], zahlen[1] - zahlen[0] <= 30 {
+                ergebnis.formUnion(zahlen[0]...zahlen[1])
+            }
         }
         return ergebnis
     }
 
-    static func pruefe(_ halt: FahrplanHalt, lage: Aufzugslage) -> WegPruefung {
+    static func pruefe(_ halt: FahrplanHalt, _ fahrt: FahrplanFahrt, lage: Aufzugslage) -> WegPruefung {
         let gleis = halt.gleisNummer
-        if let gleis, ebenerdig[normal(halt.name)]?.contains(gleis) == true {
+        // Gilt nur für die Eisenbahn: Die U-Bahn im selben Bahnhof hat eigene Gleise.
+        if let gleis, !fahrt.istStadtbahn, ebenerdig[normal(halt.name)]?.contains(gleis) == true {
             return WegPruefung(stand: .frei, titel: "Ebenerdig", text: "Kein Aufzug nötig.")
         }
         switch lage {
@@ -254,6 +284,11 @@ enum ReiseRegeln {
     }
 
     private static func pruefe(gleis: Int?, aufzuege: [Aufzug]) -> WegPruefung {
+        // Manche Netze (z. B. KVB) nennen kein Gleis. Dann zählt der ganze Bahnhof.
+        if !aufzuege.isEmpty && aufzuege.allSatisfy({ $0.gleise.isEmpty }) {
+            return pruefeOhneZuordnung(aufzuege)
+        }
+
         // Ein gestörter Aufzug ohne Gleisangabe kann trotzdem auf dem Weg liegen.
         let zugangDefekt = aufzuege.filter { $0.gleise.isEmpty && $0.sicherDefekt }.map(\.lage)
 
@@ -301,10 +336,32 @@ enum ReiseRegeln {
         return WegPruefung(stand: .frei, titel: "Aufzug in Betrieb", text: "\(liste(laufend)).\(zusatz)")
     }
 
+    private static func pruefeOhneZuordnung(_ aufzuege: [Aufzug]) -> WegPruefung {
+        let anzahl = aufzuege.count
+        let defekt = aufzuege.filter(\.sicherDefekt).map(\.lage)
+        if defekt.count == anzahl {
+            return WegPruefung(stand: .blockiert, titel: anzahl == 1 ? "Aufzug gestört" : "Alle Aufzüge gestört",
+                               text: "Außer Betrieb: \(liste(defekt)).", kritisch: true)
+        }
+        if !defekt.isEmpty {
+            return WegPruefung(stand: .unklar, titel: "Zugang unklar",
+                               text: "\(defekt.count) von \(anzahl) Aufzügen gestört: \(liste(defekt)). "
+                                   + "Welcher zu deinem Bahnsteig führt, ist nicht gemeldet.", kritisch: true)
+        }
+        guard aufzuege.allSatisfy({ $0.laeuftSicher && vollstaendigeNetze.contains($0.netz) }) else {
+            return WegPruefung(stand: .unklar, titel: "Zugang unklar",
+                               text: "Der Status der Aufzüge ist nicht vollständig gemeldet.")
+        }
+        return WegPruefung(stand: .frei, titel: "Aufzüge in Betrieb",
+                           text: anzahl == 1 ? "Der Aufzug hier läuft." : "Alle \(anzahl) Aufzüge hier laufen.")
+    }
+
     static func gleicherBahnsteig(_ an: FahrplanHalt, _ ab: FahrplanHalt, aufzuege: [Aufzug]) -> Bool {
         guard normal(an.name) == normal(ab.name),
               let g1 = an.gleisNummer, let g2 = ab.gleisNummer else { return false }
-        return g1 == g2 || aufzuege.contains { $0.gleise.isSuperset(of: [g1, g2]) }
+        // Nur Paare wie „Gleis 13/14" sind sicher ein Bahnsteig. „Gleis 5-12" ist ein
+        // Aufzug für mehrere Bahnsteige.
+        return g1 == g2 || (abs(g1 - g2) == 1 && aufzuege.contains { $0.gleise == [g1, g2] })
     }
 
     private static func liste(_ texte: [String]) -> String { texte.joined(separator: "; ") }

@@ -112,6 +112,11 @@ struct ReiseDetailView: View {
                      + "Die Mobilitätsservice-Zentrale klärt das und organisiert Hilfe.")
                     .font(.subheadline)
             }
+            if !reise.unbestaetigtStadtbahn.isEmpty {
+                Text("Auch für \(reise.unbestaetigtStadtbahn.joined(separator: ", ")) ist die Mitnahme "
+                     + "nicht bestätigt. Auskunft gibt der örtliche Verkehrsbetrieb.")
+                    .font(.subheadline)
+            }
             Toggle(isOn: hilfe) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Einstiegshilfe angemeldet")
@@ -192,9 +197,13 @@ struct HaltZeile: View {
             HStack(alignment: .top, spacing: Theme.Abstand.m) {
                 Text(halt.zeit.formatted(date: .omitted, time: .shortened))
                     .font(.body.weight(.bold)).monospacedDigit()
+                    .frame(minWidth: 52, alignment: .leading)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(halt.ortText).fontWeight(.semibold)
-                    Label("\(halt.rolle): \(halt.pruefung.titel)", systemImage: halt.pruefung.stand.symbol)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: halt.pruefung.stand.symbol).accessibilityHidden(true)
+                        Text("\(halt.rolle): \(halt.pruefung.titel)")
+                    }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(halt.pruefung.stand.farbe)
                     if !halt.pruefung.text.isEmpty {
