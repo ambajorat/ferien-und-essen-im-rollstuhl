@@ -86,6 +86,8 @@ struct FahrplanFahrt: Codable, Hashable {
 }
 
 struct FahrplanVerbindung: Codable {
+    /// Undurchsichtige Kennung, mit der sich genau diese Verbindung auffrischen lässt.
+    let id: String?
     let startTime: Date
     let endTime: Date
     let transfers: Int
@@ -143,6 +145,7 @@ struct ReiseHalt: Identifiable {
 struct Reise: Identifiable {
     let id = UUID()
     let suche: ReiseSuche
+    let verbindungsId: String?
     /// Abfahrt des ersten Zuges laut Fahrplan, bleibt bei Verspätung gleich.
     let geplanteAbfahrt: Date
     let abfahrt: Date

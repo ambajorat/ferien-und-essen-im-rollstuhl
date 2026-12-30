@@ -14,6 +14,8 @@ struct GemerkteReise: Codable, Identifiable, Hashable {
     let abfahrt: Date       // laut Fahrplan, ohne Verspätung
     let ankunft: Date
     let linien: [String]
+    /// Kennung zum Auffrischen. Fehlt bei Reisen, die vor dieser Funktion gemerkt wurden.
+    var verbindungsId: String?
     /// Vom Nutzer bestätigt: Einstiegshilfe für diese Verbindung ist angemeldet (seit).
     var hilfeAngemeldet: Date?
     /// Auftragsnummer oder Treffpunkt, frei eingetragen.
@@ -28,6 +30,7 @@ struct GemerkteReise: Codable, Identifiable, Hashable {
         abfahrt = reise.geplanteAbfahrt
         ankunft = reise.ankunft
         linien = reise.linien
+        verbindungsId = reise.verbindungsId
     }
 
     func passt(zu reise: Reise) -> Bool {
@@ -64,6 +67,12 @@ final class ReiseMerkliste {
     func setzeHilfe(_ reise: Reise, angemeldet: Bool) {
         if angemeldet && !istGemerkt(reise) { umschalten(reise) }
         aendere(reise) { $0.hilfeAngemeldet = angemeldet ? Date() : nil }
+    }
+
+    /// Merkt die neueste Kennung, falls sie sich geändert hat.
+    func setzeVerbindungsId(_ reise: Reise) {
+        guard let neu = reise.verbindungsId, let alt = gemerkt(reise), alt.verbindungsId != neu else { return }
+        aendere(reise) { $0.verbindungsId = neu }
     }
 
     func setzeNotiz(_ reise: Reise, _ text: String) {
@@ -164,10 +173,10 @@ struct GemerkteReiseView: View {
 
     private func laden() async {
         do {
-            // Etwas früher suchen, damit die gemerkte Fahrt sicher dabei ist.
-            let gefunden = try await ReisePruefer().suche(
-                gemerkt.suche, ab: gemerkt.abfahrt.addingTimeInterval(-5 * 60))
-            reise = gefunden.first { gemerkt.passt(zu: $0) }
+            // Aus der Merkliste lesen: Dort steht die neueste Kennung.
+            let neuester = ReiseMerkliste.shared.reisen.first { $0.id == gemerkt.id } ?? gemerkt
+            reise = try await ReisePruefer().aktuell(neuester)
+            if let reise { ReiseMerkliste.shared.setzeVerbindungsId(reise) }
             stand = Date()
             meldung = reise == nil
                 ? "Diese Verbindung wurde nicht mehr gefunden. Vielleicht hat sich der Fahrplan geändert. Bitte neu suchen."

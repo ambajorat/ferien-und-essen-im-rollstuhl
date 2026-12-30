@@ -46,6 +46,11 @@ struct ReiseAPI {
         return antwort.itineraries
     }
 
+    /// Frischt eine bekannte Verbindung auf. Für Transitous viel günstiger als eine neue Suche.
+    func auffrischen(_ id: String) async throws -> FahrplanVerbindung {
+        try await get("v6/refresh-itinerary", ["itineraryId": id])
+    }
+
     private func parameter(_ ort: ReiseOrt) -> String {
         ort.type == "STOP" ? ort.id : "\(ort.lat),\(ort.lon)"
     }
@@ -53,6 +58,8 @@ struct ReiseAPI {
     private func get<T: Decodable>(_ pfad: String, _ werte: [String: String]) async throws -> T {
         var teile = URLComponents(url: Self.basis.appending(path: pfad), resolvingAgainstBaseURL: false)!
         teile.queryItems = werte.map { URLQueryItem(name: $0.key, value: $0.value) }
+        // URLComponents lässt „+" stehen, der Server liest es als Leerzeichen.
+        teile.percentEncodedQuery = teile.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         var anfrage = URLRequest(url: teile.url!, timeoutInterval: 30)
         anfrage.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         let (daten, antwort) = try await URLSession.shared.data(for: anfrage)
@@ -114,6 +121,19 @@ final class ReisePruefer {
         var reisen: [Reise] = []
         for v in gefunden { reisen.append(await bewerte(v, suche: suche)) }
         return reisen
+    }
+
+    /// Gemerkte Reise mit aktuellem Stand. nil, wenn es die Verbindung nicht mehr gibt.
+    func aktuell(_ gemerkt: GemerkteReise) async throws -> Reise? {
+        // Nach einem Fahrplanwechsel kann die Kennung ungültig sein, dann neu suchen.
+        if let id = gemerkt.verbindungsId, let v = try? await ReiseAPI.shared.auffrischen(id) {
+            let reise = await bewerte(v, suche: gemerkt.suche)
+            if gemerkt.passt(zu: reise) { return reise }
+        }
+        try Task.checkCancellation()
+        // Etwas früher suchen, damit die gemerkte Fahrt sicher dabei ist.
+        return try await suche(gemerkt.suche, ab: gemerkt.abfahrt.addingTimeInterval(-5 * 60))
+            .first { gemerkt.passt(zu: $0) }
     }
 
     // MARK: Aufzüge
@@ -291,7 +311,7 @@ final class ReisePruefer {
         }
 
         let offen = fahrten.filter { $0.hatBahnsteig && !$0.mitnahmeBestaetigt }
-        return Reise(suche: suche,
+        return Reise(suche: suche, verbindungsId: v.id,
                      geplanteAbfahrt: fahrten.first?.scheduledStartTime ?? v.startTime,
                      abfahrt: v.startTime, ankunft: v.endTime, umstiege: v.transfers,
                      linien: fahrten.map(\.linie), halte: halte,
