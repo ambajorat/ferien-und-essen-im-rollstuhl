@@ -156,7 +156,8 @@ struct ReiseView: View {
                 Text("Geprüft wird der Weg zum Gleis, nicht der Einstieg in den Zug. "
                      + "Angaben ohne Gewähr.")
                 Link("Fahrplandaten: Transitous und Quellen", destination: ReiseAPI.quellen)
-                Text("Aufzüge: Deutsche Bahn (FaSta, CC BY 4.0) und Verkehrsverbünde.")
+                Text("Aufzüge: Deutsche Bahn (FaSta, CC BY 4.0) und Verkehrsverbünde. "
+                     + "Bahnsteige: DB InfraGO (OpenStation), Stand Dezember 2026.")
             }
             .font(.caption)
             .foregroundStyle(.secondary)

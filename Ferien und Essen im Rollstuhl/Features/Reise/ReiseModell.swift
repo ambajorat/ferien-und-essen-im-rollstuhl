@@ -42,6 +42,7 @@ struct ReiseSuche: Codable, Hashable {
 
 struct FahrplanHalt: Codable, Hashable {
     let name: String
+    let stopId: String?
     let lat: Double
     let lon: Double
     let track: String?
@@ -121,6 +122,8 @@ struct WegPruefung: Hashable {
     let text: String
     /// Es gibt ein Gleis ohne sicher laufenden Aufzug.
     var kritisch = false
+    /// Höhe und Hublift am Bahnsteig, falls bekannt.
+    var bahnsteig: String?
 }
 
 struct ReiseHalt: Identifiable {
@@ -211,6 +214,8 @@ extension Aufzug {
     }
     /// Datenquelle, z. B. „fasta" oder „kvb".
     var netz: String { String(id.prefix { $0 != ":" }).lowercased() }
+    /// Anlagennummer der Bahn aus „fasta:10594142".
+    var nummer: Int? { netz == "fasta" ? Int(id.dropFirst("fasta:".count)) : nil }
     var laeuftSicher: Bool { state == "ACTIVE" && !datenAlt }
     var sicherDefekt: Bool { istDefekt && !datenAlt }
     var gleise: Set<Int> { ReiseRegeln.gleise(in: lage) }
@@ -268,8 +273,13 @@ enum ReiseRegeln {
     static func pruefe(_ halt: FahrplanHalt, _ fahrt: FahrplanFahrt, lage: Aufzugslage) -> WegPruefung {
         let gleis = halt.gleisNummer
         // Gilt nur für die Eisenbahn: Die U-Bahn im selben Bahnhof hat eigene Gleise.
+        let steige = BahnsteigDaten.steige(halt, fahrt)
         if let gleis, !fahrt.istStadtbahn, ebenerdig[normal(halt.name)]?.contains(gleis) == true {
-            return WegPruefung(stand: .frei, titel: "Ebenerdig", text: "Kein Aufzug nötig.")
+            return WegPruefung(stand: .frei, titel: "Ebenerdig", text: "Kein Aufzug nötig.",
+                               bahnsteig: steige.first { $0.g.contains(gleis) }?.info)
+        }
+        if let ergebnis = pruefe(gleis: gleis, steige: steige, lage: lage), !steige.isEmpty {
+            return ergebnis
         }
         switch lage {
         case .nichtErreichbar:
@@ -356,9 +366,11 @@ enum ReiseRegeln {
                            text: anzahl == 1 ? "Der Aufzug hier läuft." : "Alle \(anzahl) Aufzüge hier laufen.")
     }
 
-    static func gleicherBahnsteig(_ an: FahrplanHalt, _ ab: FahrplanHalt, aufzuege: [Aufzug]) -> Bool {
+    static func gleicherBahnsteig(_ an: FahrplanHalt, _ ab: FahrplanHalt,
+                                  steige: [Bahnsteig], aufzuege: [Aufzug]) -> Bool {
         guard normal(an.name) == normal(ab.name),
               let g1 = an.gleisNummer, let g2 = ab.gleisNummer else { return false }
+        if !steige.isEmpty { return g1 == g2 || steige.contains { $0.g.contains(g1) && $0.g.contains(g2) } }
         // Nur Paare wie „Gleis 13/14" sind sicher ein Bahnsteig. „Gleis 5-12" ist ein
         // Aufzug für mehrere Bahnsteige.
         return g1 == g2 || (abs(g1 - g2) == 1 && aufzuege.contains { $0.gleise == [g1, g2] })

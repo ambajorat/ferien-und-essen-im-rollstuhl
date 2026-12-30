@@ -127,6 +127,17 @@ final class ReisePruefer {
 
     private func ladeLage(_ halt: FahrplanHalt, gesucht: String, stadtbahn: Bool) async -> Aufzugslage {
         do {
+            // Bahnhöfe der Bahn über ihre Nummer, das ist eindeutig.
+            if !stadtbahn, let (nummer, daten) = BahnsteigDaten.bahnhof(halt) {
+                let aufzuege = try await AufzugAPI.shared.aufzuege(bahnhofName: daten.n)
+                    .filter { $0.stationNumber == nummer && $0.netz == "fasta" && $0.nuetztReisenden }
+                if !aufzuege.isEmpty {
+                    return .gefunden(BahnhofTreffer(name: daten.n, stationNumber: nummer, lifts: aufzuege.count,
+                                                    defekt: aufzuege.filter(\.istDefekt).count), aufzuege)
+                }
+                if daten.b.allSatisfy({ ($0.l ?? []).isEmpty }) { return .keineDaten }
+            }
+
             // Exakter Name zuerst, dann ähnliche. Alles im Umkreis von einem Kilometer.
             let nahe = try await AufzugAPI.shared.bahnhoefeInDerNaehe(
                 lat: halt.lat, lon: halt.lon, radiusKm: 1)
@@ -204,7 +215,9 @@ final class ReisePruefer {
             if let vorher, vorher.hatBahnsteig, fahrt.hatBahnsteig,
                vorher.istStadtbahn == fahrt.istStadtbahn, fahrt.cancelled != true {
                 let l = await lage(fahrt.from, fahrt)
-                if ReiseRegeln.gleicherBahnsteig(vorher.to, fahrt.from, aufzuege: l.aufzuege) {
+                if ReiseRegeln.gleicherBahnsteig(vorher.to, fahrt.from,
+                                                 steige: BahnsteigDaten.steige(fahrt.from, fahrt),
+                                                 aufzuege: l.aufzuege) {
                     merke(fahrt.startTime, "Umstieg", fahrt.from,
                           WegPruefung(stand: .frei, titel: "Am selben Bahnsteig",
                                       text: umstiegsZeit.map { $0 + "." } ?? ""),

@@ -209,6 +209,9 @@ struct HaltZeile: View {
                     if !halt.pruefung.text.isEmpty {
                         Text(halt.pruefung.text).font(.subheadline).foregroundStyle(.secondary)
                     }
+                    if let bahnsteig = halt.pruefung.bahnsteig {
+                        Text(bahnsteig).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
         }
