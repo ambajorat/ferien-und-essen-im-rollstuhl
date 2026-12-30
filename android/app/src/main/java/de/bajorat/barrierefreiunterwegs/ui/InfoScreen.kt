@@ -70,6 +70,15 @@ fun InfoScreen() {
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
+        Karte("Bahnreisen") {
+            Zeile(Icons.Filled.Language, "Fahrplandaten: Transitous und Quellen") {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(de.bajorat.barrierefreiunterwegs.data.ReiseApi.QUELLEN)))
+            }
+            Text("Verbindungen kommen von Transitous, einem gemeinschaftlich betriebenen Dienst. " +
+                "Start und Ziel deiner Suche werden dafür dorthin übertragen.", fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
         Karte("Kontakt & Rechtliches") {
             Zeile(Icons.Filled.Mail, "Kontakt / Missbrauch melden") {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("mailto:${AppConfig.KONTAKT}")))

@@ -157,6 +157,20 @@ object AufzugApi {
             }
         }
 
+    /** Dieselben Abfragen, aber Fehler werden geworfen statt als leere Liste zu enden. */
+    val streng = object : AufzugQuelle {
+        override suspend fun inDerNaehe(lat: Double, lon: Double, radiusKm: Double): List<BahnhofNaehe> =
+            getStreng("/stations/near?lat=$lat&lon=$lon&radius_km=$radiusKm&limit=20")
+        override suspend fun suche(name: String): List<BahnhofTreffer> =
+            if (name.length < 2) emptyList() else getStreng("/stations/search?q=${urlEnc(name)}")
+        override suspend fun aufzuege(bahnhof: String): List<Aufzug> =
+            getStreng("/lifts?q=${urlEnc(bahnhof)}&limit=200")
+    }
+
+    private suspend inline fun <reified T> getStreng(path: String): List<T> = withContext(Dispatchers.IO) {
+        json.decodeFromString<List<T>>(fetchText(BASE + path) ?: throw java.io.IOException("Aufzugsdienst: $path"))
+    }
+
     // ---- HTTP-Basics -------------------------------------------------------
 
     private suspend inline fun <reified T> getList(path: String): List<T> =

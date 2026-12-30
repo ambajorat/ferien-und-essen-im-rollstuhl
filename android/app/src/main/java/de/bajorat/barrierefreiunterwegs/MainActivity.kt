@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
 fun Haupt(feeds: Feeds) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val reise = remember { ReiseModel() }
     var standort by remember { mutableStateOf<Pair<Double, Double>?>(null) }
 
     // Berechtigungs-Dialog als suspendierbare Aktion: fragen → warten → Standort holen.
@@ -85,7 +86,7 @@ fun Haupt(feeds: Feeds) {
                 0 -> EssenScreen(feeds, standort, standortHolen)
                 1 -> FerienScreen(feeds, standort, standortHolen)
                 2 -> NaeheScreen(feeds, standortHolen)
-                3 -> BahnhoefeScreen(standortHolen)
+                3 -> BahnhoefeTab(reise, standortHolen)
                 else -> InfoScreen()
             }
         }
