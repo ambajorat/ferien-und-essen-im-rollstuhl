@@ -39,3 +39,7 @@ android/keystore.properties
 android/*.jks
 android/*.keystore
 
+
+**/.claude/settings.local.json
+*.bak
+*.bak2
