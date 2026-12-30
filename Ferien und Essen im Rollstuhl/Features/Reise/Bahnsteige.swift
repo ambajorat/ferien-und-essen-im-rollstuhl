@@ -29,6 +29,7 @@ struct Bahnsteig: Decodable {
 struct BahnsteigBahnhof: Decodable {
     let n: String       // Name wie im Aufzugsdienst
     let d: String       // bundesweite Haltestellenkennung, z. B. „de:01056:99951"
+    let e: [Int]?       // EVA-Nummern der Bahn, z. B. 8002553
     let b: [Bahnsteig]
 }
 
@@ -41,11 +42,17 @@ enum BahnsteigDaten {
     private static let nummerNachKennung: [String: String] = Dictionary(
         alle.map { ($0.value.d, $0.key) }, uniquingKeysWith: { erste, _ in erste })
 
+    private static let nummerNachEva: [String: String] = Dictionary(
+        alle.flatMap { nummer, bahnhof in (bahnhof.e ?? []).map { (String($0), nummer) } },
+        uniquingKeysWith: { erste, _ in erste })
+
     /// Bahnhof zu einem Halt, gefunden über die Kennung in „de-DELFI_de:01056:99951".
+    /// Manche Fahrpläne nennen dort die EVA-Nummer: „de:02000:8002553" ist Altona.
     static func bahnhof(_ halt: FahrplanHalt) -> (nummer: Int, daten: BahnsteigBahnhof)? {
         guard let id = halt.stopId,
               let bereich = id.range(of: #"de:\d+:[^:_]+"#, options: .regularExpression),
-              let nummer = nummerNachKennung[String(id[bereich])],
+              let nummer = nummerNachKennung[String(id[bereich])]
+                ?? nummerNachEva[String(id[bereich].split(separator: ":").last ?? "")],
               let zahl = Int(nummer), let daten = alle[nummer] else { return nil }
         return (zahl, daten)
     }
