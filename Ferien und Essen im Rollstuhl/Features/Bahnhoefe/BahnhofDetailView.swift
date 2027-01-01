@@ -33,6 +33,37 @@ struct BahnhofDetailView: View {
             && stoerungen.isEmpty
             && defekte == 0
     }
+    /// Aufzüge, deren Betrieb niemand bestätigt: Status unbekannt oder Abfrage zu alt.
+    /// CH-OSM-Aufzüge zählen nicht dazu, dort meldet die SBB die Störungen.
+    private var unbestaetigt: Int {
+        aufzuege.filter { !$0.istDefekt && !$0.istOsmSchweiz && ($0.state != "ACTIVE" || $0.datenAlt) }.count
+    }
+    /// Kopfzeile. Grün nur, wenn für jeden Aufzug ein aktueller Status vorliegt,
+    /// also nicht beim Laden, nach einem Fehler oder bei unklaren Aufzügen.
+    private var kopf: (titel: String, symbol: String, farbe: Color) {
+        let anzahl = aufzuege.count
+        if defekte > 0 {
+            return ("\(defekte) von \(anzahl) \(anzahl == 1 ? "Aufzug" : "Aufzügen") defekt",
+                    "exclamationmark.triangle.fill", .red)
+        }
+        if aufzuege.isEmpty {
+            return (laedt ? "Status wird geladen …" : "Keine Aufzugsdaten", "questionmark.circle.fill", .gray)
+        }
+        if alleSbbAbgedeckt {
+            return (anzahl == 1 ? "Aufzug – keine Störung gemeldet (SBB)"
+                                : "Alle Aufzüge – keine Störung gemeldet (SBB)",
+                    "checkmark.circle.fill", .green)
+        }
+        if alleUnbekannt {
+            return ("\(anzahl) Aufzugsstandorte · kein Live-Status", "questionmark.circle.fill", .gray)
+        }
+        if unbestaetigt > 0 {
+            return (anzahl == 1 ? "Status des Aufzugs unklar"
+                                : "Status bei \(unbestaetigt) von \(anzahl) Aufzügen unklar",
+                    "questionmark.circle.fill", .gray)
+        }
+        return (anzahl == 1 ? "Aufzug in Betrieb" : "Alle Aufzüge in Betrieb", "checkmark.circle.fill", .green)
+    }
     private var bahnhofMerkId: String {
         stationNumber.map { "station:\($0)" } ?? "name:\(bahnhofName)"
     }
@@ -41,24 +72,11 @@ struct BahnhofDetailView: View {
         List {
             Section {
                 HStack {
-                    Image(systemName: defekte > 0     ? "exclamationmark.triangle.fill"
-                                    : alleSbbAbgedeckt ? "checkmark.circle.fill"
-                                    : alleUnbekannt    ? "questionmark.circle.fill"
-                                                       : "checkmark.circle.fill")
+                    Image(systemName: kopf.symbol)
                         .font(.title2)
-                        .foregroundStyle(defekte > 0     ? .red
-                                       : alleSbbAbgedeckt ? .green
-                                       : alleUnbekannt    ? .gray
-                                                          : .green)
+                        .foregroundStyle(kopf.farbe)
                     VStack(alignment: .leading) {
-                        Text(defekte > 0
-                             ? "\(defekte) von \(aufzuege.count) \(aufzuege.count == 1 ? "Aufzug" : "Aufzügen") defekt"
-                             : alleSbbAbgedeckt
-                                ? (aufzuege.count == 1 ? "Aufzug – keine Störung gemeldet (SBB)"
-                                                       : "Alle Aufzüge – keine Störung gemeldet (SBB)")
-                                : alleUnbekannt
-                                    ? "\(aufzuege.count) Aufzugsstandorte · kein Live-Status"
-                                    : (aufzuege.count == 1 ? "Aufzug in Betrieb" : "Alle Aufzüge in Betrieb"))
+                        Text(kopf.titel)
                             .font(.headline)
                         if let op = aufzuege.first?.operatorName {
                             Text(op).font(.caption).foregroundStyle(.secondary)

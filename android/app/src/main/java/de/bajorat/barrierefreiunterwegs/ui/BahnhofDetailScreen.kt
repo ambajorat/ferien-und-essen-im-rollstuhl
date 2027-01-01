@@ -68,6 +68,11 @@ fun BahnhofDetailScreen(
             && aufzuege.all { it.istOsmSchweiz }
             && stoerungen.isEmpty()
             && defekt == 0
+    // Betrieb nicht bestätigt: Status unbekannt oder Abfrage zu alt. CH-OSM-Aufzüge
+    // zählen nicht dazu, dort meldet die SBB die Störungen.
+    val unbestaetigt = aufzuege.count {
+        !it.istDefekt && !it.istOsmSchweiz && (it.state != "ACTIVE" || it.datenAlt)
+    }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text(bahnhofName) },
@@ -98,6 +103,7 @@ fun BahnhofDetailScreen(
                 KopfKarte(defekt = defekt, gesamt = aufzuege.size,
                     alleUnbekannt = aufzuege.isNotEmpty() && aufzuege.all { it.state == "UNKNOWN" },
                     alleSbbAbgedeckt = alleSbbAbgedeckt,
+                    unbestaetigt = unbestaetigt, laedt = laedt,
                     operator = aufzuege.firstOrNull()?.operator)
             }
             items(stoerungen) { StoerungKarte(it) }
@@ -138,15 +144,21 @@ fun BahnhofDetailScreen(
 
 @Composable
 private fun KopfKarte(defekt: Int, gesamt: Int, alleUnbekannt: Boolean,
-                      alleSbbAbgedeckt: Boolean, operator: String?) {
+                      alleSbbAbgedeckt: Boolean, unbestaetigt: Int, laedt: Boolean,
+                      operator: String?) {
     val ok = defekt == 0
+    // Grün nur, wenn für jeden Aufzug ein aktueller Status vorliegt.
+    val unklar = gesamt == 0 || unbestaetigt > 0
     val headline = when {
+        gesamt == 0 && laedt -> "Status wird geladen …"
         gesamt == 0 -> "Keine Aufzugsdaten"
         !ok && gesamt == 1 -> "$defekt von $gesamt Aufzug defekt"
         !ok -> "$defekt von $gesamt Aufzügen defekt"
         alleSbbAbgedeckt && gesamt == 1 -> "Aufzug – keine Störung gemeldet (SBB)"
         alleSbbAbgedeckt -> "Alle Aufzüge – keine Störung gemeldet (SBB)"
         alleUnbekannt -> "$gesamt Aufzugsstandorte · kein Live-Status"
+        unbestaetigt > 0 && gesamt == 1 -> "Status des Aufzugs unklar"
+        unbestaetigt > 0 -> "Status bei $unbestaetigt von $gesamt Aufzügen unklar"
         gesamt == 1 -> "Aufzug in Betrieb"
         else -> "Alle Aufzüge in Betrieb"
     }
@@ -157,13 +169,13 @@ private fun KopfKarte(defekt: Int, gesamt: Int, alleUnbekannt: Boolean,
         val icon = when {
             !ok -> Icons.Filled.Warning
             alleSbbAbgedeckt -> Icons.Filled.CheckCircle
-            alleUnbekannt -> Icons.Filled.HelpOutline
+            unklar -> Icons.Filled.HelpOutline
             else -> Icons.Filled.CheckCircle
         }
         val tint = when {
             !ok -> Color(0xFFFF453A)
             alleSbbAbgedeckt -> Color(0xFF34C759)
-            alleUnbekannt -> Color(0xFF9A9AA0)
+            unklar -> Color(0xFF9A9AA0)
             else -> Color(0xFF34C759)
         }
         Icon(icon, tint = tint,
