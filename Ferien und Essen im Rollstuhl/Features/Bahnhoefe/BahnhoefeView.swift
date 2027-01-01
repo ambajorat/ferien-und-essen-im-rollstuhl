@@ -214,6 +214,30 @@ struct BahnhoefeView: View {
 
 // MARK: - Zeilen
 
+/// Kurzer Status rechts in der Liste. Grün nur, wenn der Server für jeden
+/// Aufzug einen aktuellen Status kennt.
+struct AufzugsPlakette: View {
+    let gesamt: Int
+    let defekt: Int
+    let unklar: Int?
+
+    private var inhalt: (text: String, farbe: Color) {
+        if defekt > 0 { return ("\(defekt) defekt", .red) }
+        guard let unklar else { return ("kein Defekt gemeldet", .gray) }
+        if gesamt == 0 || unklar >= gesamt { return ("Status unklar", .gray) }
+        if unklar > 0 { return ("\(unklar) unklar", .gray) }
+        return ("alle OK", .green)
+    }
+
+    var body: some View {
+        Text(inhalt.text)
+            .font(.caption.bold())
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(inhalt.farbe.opacity(0.18), in: Capsule())
+            .foregroundStyle(inhalt.farbe == .gray ? Color.secondary : inhalt.farbe)
+    }
+}
+
 struct BahnhofZeile: View {
     let treffer: BahnhofTreffer
 
@@ -226,19 +250,7 @@ struct BahnhofZeile: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if treffer.defekt > 0 {
-                Text("\(treffer.defekt) defekt")
-                    .font(.caption.bold())
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.red.opacity(0.2), in: Capsule())
-                    .foregroundStyle(.red)
-            } else {
-                Text("alle OK")
-                    .font(.caption.bold())
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.green.opacity(0.15), in: Capsule())
-                    .foregroundStyle(.green)
-            }
+            AufzugsPlakette(gesamt: treffer.lifts, defekt: treffer.defekt, unklar: treffer.unklar)
         }
     }
 }
@@ -260,19 +272,7 @@ struct NaheBahnhofZeile: View {
                 .font(.caption)
             }
             Spacer()
-            if nahe.defekt > 0 {
-                Text("\(nahe.defekt) defekt")
-                    .font(.caption.bold())
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.red.opacity(0.2), in: Capsule())
-                    .foregroundStyle(.red)
-            } else {
-                Text("alle OK")
-                    .font(.caption.bold())
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(.green.opacity(0.15), in: Capsule())
-                    .foregroundStyle(.green)
-            }
+            AufzugsPlakette(gesamt: nahe.lifts, defekt: nahe.defekt, unklar: nahe.unklar)
         }
     }
 

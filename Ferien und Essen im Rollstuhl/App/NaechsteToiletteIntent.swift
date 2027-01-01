@@ -135,8 +135,8 @@ struct ParkplatzRouteIntent: AppIntent {
 // MARK: - Bahnhof mit Aufzug
 
 /// „Wo ist der nächste Bahnhof mit funktionierendem Aufzug?" – filtert
-/// Bahnhöfe, an denen mindestens ein Aufzug nicht als defekt gemeldet ist.
-/// In AT/CH ist der Live-Status unbekannt – dann melden wir „Status unbekannt".
+/// Bahnhöfe, an denen mindestens ein Aufzug sicher läuft. Gibt es keinen, nennen
+/// wir den nächsten mit unklarem Status und sagen das dazu.
 struct NaechsterBahnhofIntent: AppIntent {
     static let title: LocalizedStringResource = "Nächster Bahnhof mit Aufzug"
     static let description = IntentDescription(
@@ -155,22 +155,13 @@ struct NaechsterBahnhofIntent: AppIntent {
         } catch {
             return .result(dialog: "Ich konnte die Aufzugsdaten gerade nicht laden. Bitte später erneut versuchen.")
         }
-        // Erst Bahnhöfe mit mind. einem intakten Aufzug (defekt < lifts),
-        // sonst wenigstens irgendein Bahnhof mit Aufzug.
-        let intakt = bahnhoefe.first { $0.lifts > 0 && $0.defekt < $0.lifts }
-        guard let treffer = intakt ?? bahnhoefe.first(where: { $0.lifts > 0 }) else {
+        guard let treffer = BahnhofNaehe.naechster(in: bahnhoefe) else {
             return .result(dialog: "Im Umkreis von 25 Kilometern kenne ich keinen Bahnhof mit Aufzug.")
         }
         let distanz = String(format: "%.1f km",
                              locale: Locale(identifier: "de_DE"), treffer.distanceKm)
-        let statusTeil: String
-        if treffer.defekt == 0 {
-            statusTeil = treffer.lifts == 1 ? "ein Aufzug" : "\(treffer.lifts) Aufzüge"
-        } else {
-            statusTeil = "\(treffer.lifts - treffer.defekt) von \(treffer.lifts) Aufzügen in Betrieb"
-        }
         return .result(dialog: IntentDialog(stringLiteral:
-            "Nächster Bahnhof: \(treffer.name), \(distanz) entfernt, \(statusTeil)."))
+            "Nächster Bahnhof: \(treffer.name), \(distanz) entfernt, \(treffer.ansage)."))
     }
 }
 
@@ -194,8 +185,7 @@ struct BahnhofRouteIntent: AppIntent {
         } catch {
             return .result(dialog: "Ich konnte die Aufzugsdaten gerade nicht laden. Bitte später erneut versuchen.")
         }
-        let intakt = bahnhoefe.first { $0.lifts > 0 && $0.defekt < $0.lifts }
-        guard let treffer = intakt ?? bahnhoefe.first(where: { $0.lifts > 0 }) else {
+        guard let treffer = BahnhofNaehe.naechster(in: bahnhoefe) else {
             return .result(dialog: "Im Umkreis von 25 Kilometern kenne ich keinen Bahnhof mit Aufzug.")
         }
         await MainActor.run {

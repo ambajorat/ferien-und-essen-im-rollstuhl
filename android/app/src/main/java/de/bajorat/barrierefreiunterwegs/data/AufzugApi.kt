@@ -86,6 +86,7 @@ object AufzugApi {
         val station_number: Int? = null,
         val lifts: Int,
         val defekt: Int,
+        val unklar: Int? = null,    // ohne aktuellen Status; null = Server liefert es nicht
     )
 
     @Serializable
@@ -94,6 +95,7 @@ object AufzugApi {
         val station_number: Int? = null,
         val lifts: Int,
         val defekt: Int,
+        val unklar: Int? = null,    // ohne aktuellen Status; null = Server liefert es nicht
         val distance_km: Double,
         val lat: Double,
         val lon: Double,
@@ -131,13 +133,15 @@ object AufzugApi {
         return getList("/stations/search?q=${urlEnc(query)}")
     }
 
+    /** Wirft bei Fehlern, sonst sähe ein Netzausfall aus wie ein Bahnhof ohne Aufzüge. */
     suspend fun aufzuegeVonBahnhof(name: String): List<Aufzug> =
-        getList("/lifts?q=${urlEnc(name)}&limit=200")
+        getStreng("/lifts?q=${urlEnc(name)}&limit=200")
 
     /** Aktive Aufzugsstörungen an einem CH-Bahnhof (SBB SIRI-SX).
-     *  Leere Liste bei DE/AT-Bahnhöfen oder wenn nichts defekt ist. */
+     *  Leere Liste bei DE/AT-Bahnhöfen oder wenn nichts defekt ist. Wirft bei
+     *  Fehlern, damit "keine Störung" nicht mit "keine Antwort" verwechselt wird. */
     suspend fun liftStoerungen(name: String): List<AufzugStoerung> =
-        getList("/stations/liftstatus?name=${urlEnc(name)}")
+        getStreng("/stations/liftstatus?name=${urlEnc(name)}")
 
     /** Alle aktuellen CH-Aufzugsstörungen (für Karten-Overlay). Kleine
      *  Response, App kann 5 Minuten cachen (deckt sich mit Poll-Intervall). */

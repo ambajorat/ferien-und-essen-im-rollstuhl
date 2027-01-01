@@ -126,11 +126,13 @@ struct BahnhofTreffer: Codable, Identifiable, Hashable {
     let stationNumber: Int?
     let lifts: Int
     let defekt: Int
+    /// Aufzüge ohne aktuellen Status. nil, wenn der Server es nicht mitliefert.
+    var unklar: Int? = nil
 
     var id: String { name }
 
     enum CodingKeys: String, CodingKey {
-        case name, lifts, defekt
+        case name, lifts, defekt, unklar
         case stationNumber = "station_number"
     }
 }
@@ -141,6 +143,8 @@ struct BahnhofNaehe: Codable, Identifiable, Hashable {
     let stationNumber: Int?
     let lifts: Int
     let defekt: Int
+    /// Aufzüge ohne aktuellen Status. nil, wenn der Server es nicht mitliefert.
+    var unklar: Int? = nil
     let distanceKm: Double
     let lat: Double
     let lon: Double
@@ -148,14 +152,36 @@ struct BahnhofNaehe: Codable, Identifiable, Hashable {
     var id: String { stationNumber.map { "n:\($0)" } ?? "s:\(name)" }
 
     enum CodingKeys: String, CodingKey {
-        case name, lifts, defekt, lat, lon
+        case name, lifts, defekt, unklar, lat, lon
         case stationNumber = "station_number"
         case distanceKm = "distance_km"
     }
 
     /// Für die Nutzung in Views, die noch mit `BahnhofTreffer` arbeiten.
     var alsTreffer: BahnhofTreffer {
-        BahnhofTreffer(name: name, stationNumber: stationNumber, lifts: lifts, defekt: defekt)
+        BahnhofTreffer(name: name, stationNumber: stationNumber, lifts: lifts, defekt: defekt,
+                       unklar: unklar)
+    }
+
+    /// Aufzüge, die weder defekt noch unklar sind.
+    var laufend: Int { max(0, lifts - defekt - (unklar ?? 0)) }
+
+    /// Für Siri. Behauptet nie „in Betrieb", sondern nennt Defekte und Lücken.
+    var ansage: String {
+        var text = lifts == 1 ? "ein Aufzug" : "\(lifts) Aufzüge"
+        if defekt > 0 { text += lifts == 1 ? ", der ist defekt" : ", davon \(defekt) defekt" }
+        if let unklar, unklar > 0 {
+            text += lifts == 1 ? ", Status unklar" : ", bei \(unklar) ist der Status unklar"
+        }
+        return text
+    }
+
+    /// Nächster Bahnhof mit laufendem Aufzug, sonst einer mit unklarem Status,
+    /// sonst irgendeiner mit Aufzug. Erwartet die Liste nach Distanz sortiert.
+    static func naechster(in liste: [BahnhofNaehe]) -> BahnhofNaehe? {
+        liste.first { $0.laufend > 0 }
+            ?? liste.first { $0.defekt < $0.lifts }
+            ?? liste.first { $0.lifts > 0 }
     }
 }
 
@@ -285,12 +311,13 @@ struct AufzugAPI {
     }
 
     /// Aktive Aufzugsstörungen an einem Schweizer Bahnhof (SBB SIRI-SX).
-    /// Liefert leer für DE/AT-Bahnhöfe oder wenn nichts defekt ist.
+    /// Liefert leer für DE/AT-Bahnhöfe oder wenn nichts defekt ist. Wirft bei
+    /// Fehlern, damit „keine Störung" nicht mit „keine Antwort" verwechselt wird.
     func liftStoerungen(bahnhofName: String) async throws -> [AufzugStoerung] {
         var comps = URLComponents(url: AufzugConfig.baseURL.appending(path: "stations/liftstatus"),
                                   resolvingAgainstBaseURL: false)!
         comps.queryItems = [URLQueryItem(name: "name", value: bahnhofName)]
-        return (try? await get(comps.url!) as [AufzugStoerung]) ?? []
+        return try await get(comps.url!)
     }
 
     /// Alle aktuellen CH-Aufzugsstörungen (für Karten-Layer-Overlay).

@@ -135,17 +135,17 @@ fun BahnhoefeScreen(
 private fun NaheZeile(b: AufzugApi.BahnhofNaehe, onOpen: () -> Unit, onMerken: () -> Unit) {
     ListenZeile(name = b.name,
         meta = "${distanzText(b.distance_km)} · ${pluralAufzug(b.lifts)}",
-        defekt = b.defekt, gesamt = b.lifts, onOpen = onOpen, onMerken = onMerken)
+        defekt = b.defekt, unklar = b.unklar, gesamt = b.lifts, onOpen = onOpen, onMerken = onMerken)
 }
 
 @Composable
 private fun SuchZeile(t: AufzugApi.BahnhofTreffer, onOpen: () -> Unit, onMerken: () -> Unit) {
     ListenZeile(name = t.name, meta = pluralAufzug(t.lifts),
-        defekt = t.defekt, gesamt = t.lifts, onOpen = onOpen, onMerken = onMerken)
+        defekt = t.defekt, unklar = t.unklar, gesamt = t.lifts, onOpen = onOpen, onMerken = onMerken)
 }
 
 @Composable
-private fun ListenZeile(name: String, meta: String, defekt: Int, gesamt: Int,
+private fun ListenZeile(name: String, meta: String, defekt: Int, unklar: Int?, gesamt: Int,
                         onOpen: () -> Unit, onMerken: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -153,7 +153,7 @@ private fun ListenZeile(name: String, meta: String, defekt: Int, gesamt: Int,
             Text(name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(meta, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        StatusChip(defekt)
+        StatusChip(defekt, unklar, gesamt)
         Spacer(Modifier.width(4.dp))
         IconButton(onClick = onMerken) {
             Icon(Icons.Filled.FavoriteBorder, contentDescription = "Merken")
@@ -180,12 +180,17 @@ private fun MerklistenZeile(e: AufzugMerkliste.Eintrag, onOpen: () -> Unit, onEn
 }
 
 @Composable
-private fun StatusChip(defekt: Int) {
-    val (bg, fg, label) = if (defekt > 0) {
-        Triple(Color(0x33FF453A), Color(0xFFFF6B60), "$defekt defekt")
-    } else {
-        Triple(Color(0x3334C759), Color(0xFF34C759), "alle OK")
+private fun StatusChip(defekt: Int, unklar: Int?, gesamt: Int) {
+    val grau = Color(0x33999999) to Color(0xFF9A9AA0)
+    // Grün nur, wenn der Server für jeden Aufzug einen aktuellen Status kennt.
+    val (farben, label) = when {
+        defekt > 0 -> (Color(0x33FF453A) to Color(0xFFFF6B60)) to "$defekt defekt"
+        unklar == null -> grau to "kein Defekt gemeldet"
+        gesamt == 0 || unklar >= gesamt -> grau to "Status unklar"
+        unklar > 0 -> grau to "$unklar unklar"
+        else -> (Color(0x3334C759) to Color(0xFF34C759)) to "alle OK"
     }
+    val (bg, fg) = farben
     Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = fg,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(bg)
             .padding(horizontal = 10.dp, vertical = 4.dp))

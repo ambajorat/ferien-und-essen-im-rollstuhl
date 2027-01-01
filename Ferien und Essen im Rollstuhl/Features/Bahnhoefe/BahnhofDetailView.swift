@@ -18,6 +18,9 @@ struct BahnhofDetailView: View {
     @State private var merkliste = AufzugMerkliste.shared
     @State private var rollstuhlZugang: RollstuhlZugang?   // BehiG-Info (CH)
     @State private var stoerungen: [AufzugStoerung] = []   // SBB SIRI-SX (CH)
+    /// true, sobald die SBB-Störungsmeldungen wirklich geladen sind. Ohne sie
+    /// heißt „keine Störung" nur, dass wir nichts wissen.
+    @State private var sbbBekannt = false
 
     // FaSta/brokenlifts INACTIVE + SBB-SIRI-SX-Störungen. CH-OSM-Aufzüge stehen
     // in FaSta auf UNKNOWN, deshalb kein Doppelzähl-Risiko.
@@ -28,15 +31,20 @@ struct BahnhofDetailView: View {
     /// Alle Aufzüge sind CH-OSM und der SBB-Feed meldet keine Störung –
     /// wir wissen es dann so verlässlich, wie SBB es weiss.
     private var alleSbbAbgedeckt: Bool {
-        !aufzuege.isEmpty
+        sbbBekannt
+            && !aufzuege.isEmpty
             && aufzuege.allSatisfy(\.istOsmSchweiz)
             && stoerungen.isEmpty
             && defekte == 0
     }
     /// Aufzüge, deren Betrieb niemand bestätigt: Status unbekannt oder Abfrage zu alt.
-    /// CH-OSM-Aufzüge zählen nicht dazu, dort meldet die SBB die Störungen.
+    /// CH-OSM-Aufzüge zählen nur dazu, wenn die SBB-Meldungen fehlen.
     private var unbestaetigt: Int {
-        aufzuege.filter { !$0.istDefekt && !$0.istOsmSchweiz && ($0.state != "ACTIVE" || $0.datenAlt) }.count
+        aufzuege.filter { lift in
+            if lift.istDefekt { return false }
+            if lift.istOsmSchweiz { return !sbbBekannt }
+            return lift.state != "ACTIVE" || lift.datenAlt
+        }.count
     }
     /// Kopfzeile. Grün nur, wenn für jeden Aufzug ein aktueller Status vorliegt,
     /// also nicht beim Laden, nach einem Fehler oder bei unklaren Aufzügen.
@@ -53,6 +61,10 @@ struct BahnhofDetailView: View {
             return (anzahl == 1 ? "Aufzug – keine Störung gemeldet (SBB)"
                                 : "Alle Aufzüge – keine Störung gemeldet (SBB)",
                     "checkmark.circle.fill", .green)
+        }
+        if !sbbBekannt && aufzuege.allSatisfy(\.istOsmSchweiz) {
+            return (laedt ? "Status wird geladen …" : "Status unklar – SBB-Meldungen nicht erreichbar",
+                    "questionmark.circle.fill", .gray)
         }
         if alleUnbekannt {
             return ("\(anzahl) Aufzugsstandorte · kein Live-Status", "questionmark.circle.fill", .gray)
@@ -147,7 +159,8 @@ struct BahnhofDetailView: View {
             Section("Aufzüge") {
                 ForEach(aufzuege) { lift in
                     AufzugZeile(lift: lift,
-                                sbbStoerung: stoerung(fuer: lift))
+                                sbbStoerung: stoerung(fuer: lift),
+                                sbbBekannt: sbbBekannt)
                 }
             }
 
@@ -234,7 +247,7 @@ struct BahnhofDetailView: View {
                 // Grau: alles andere (UNKNOWN ohne Feed-Abdeckung, z. B. AT).
                 let defektPerSbb = lift.osmNodeId.map(defekteOsmNodes.contains) ?? false
                 let defekt = lift.istDefekt || defektPerSbb
-                let sbbOhne = lift.istOsmSchweiz && !defektPerSbb
+                let sbbOhne = lift.istOsmSchweiz && sbbBekannt && !defektPerSbb
                 let fastaOK = lift.state == "ACTIVE" && !lift.datenAlt
                 let farbe: Color = defekt ? .red
                                           : (sbbOhne || fastaOK) ? .green
@@ -271,7 +284,13 @@ struct BahnhofDetailView: View {
         rollstuhlZugang = try? await AufzugAPI.shared.rollstuhlZugang(
             bahnhofName: bahnhofName, didok: stationNumber)
         // SBB SIRI-SX Aufzugsstörungen (CH). Leere Liste bei DE/AT oder ohne Ausfall.
-        stoerungen = (try? await AufzugAPI.shared.liftStoerungen(bahnhofName: bahnhofName)) ?? []
+        // Bei einem Fehler bleiben bereits gemeldete Störungen stehen.
+        do {
+            stoerungen = try await AufzugAPI.shared.liftStoerungen(bahnhofName: bahnhofName)
+            sbbBekannt = true
+        } catch {
+            sbbBekannt = false
+        }
         laedt = false
     }
 }
@@ -281,6 +300,7 @@ struct BahnhofDetailView: View {
 struct AufzugZeile: View {
     let lift: Aufzug
     var sbbStoerung: AufzugStoerung? = nil
+    var sbbBekannt = false
     @State private var merkliste = AufzugMerkliste.shared
     @State private var zeigeHistorie = false
     @State private var historie: [AufzugEvent] = []
@@ -292,7 +312,7 @@ struct AufzugZeile: View {
     /// Live-Ping, aber der Verkehrsverbund würde defekt gemeldet haben.
     /// Anzeige daher grün mit klarem Quellen-Hinweis, nicht "unbekannt".
     private var sbbOhneStoerung: Bool {
-        lift.istOsmSchweiz && sbbStoerung == nil
+        lift.istOsmSchweiz && sbbBekannt && sbbStoerung == nil
     }
 
     var body: some View {
